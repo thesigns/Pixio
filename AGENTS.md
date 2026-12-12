@@ -14,6 +14,7 @@ npm run lint         # ESLint (flat config, typescript-eslint)
 npm test             # Vitest, run once (tests/**/*.test.ts, Node environment)
 npm run format       # Prettier
 npm run build        # typecheck + production build into dist/
+npm run build:cli    # Node CLI into dist-cli/pixio.mjs (then: npx pixio --help)
 ```
 
 Before you report a change as done, run `typecheck`, `lint`, `test` and `build`, plus `npx prettier --write` on the files you touched. The dev server is often already running: check port 5173 before starting another one.
@@ -24,7 +25,7 @@ Before you report a change as done, run `typecheck`, `lint`, `test` and `build`,
 src/
   main.ts          bootstrap: App, Editor, command registration, shell, tab overlay, window.pixio
   app.ts           app controller: document store, tab lock, autosave, open/save, new project
-  core/            DOM-free model and logic (also used by tests and the planned CLI)
+  core/            DOM-free model and logic (also used by tests and the CLI)
     font.ts        Font/Glyph/metrics types, LIMITS, defaults, immutable updates, validation
     bitmap.ts      1-bit bitmap ops (Uint8Array, row strings '.'/'#')
     glyphOps.ts    glyph-level edits (columns, trim)
@@ -41,7 +42,8 @@ src/
   automation/      window.pixio API (api.ts is DOM-free; rasterizer.ts needs a canvas)
   i18n/            en.ts (source of keys), pl.ts, index.ts
   styles/main.css  the only stylesheet (dark theme, CSS variables)
-tests/             Vitest unit tests
+cli/               Node CLI: pixio.ts (commands, run()), main.ts (entry); tsconfig.cli.json
+tests/             Vitest unit tests (cli.test.ts is type-checked with the CLI config)
 docs/automation.md public API reference: keep it in sync with src/automation/api.ts
 ```
 
@@ -49,7 +51,7 @@ docs/automation.md public API reference: keep it in sync with src/automation/api
 
 - **Immutable model.** `Font`, `Glyph` and `Bitmap` are never mutated: create new objects and share unchanged parts. Undo stores whole font snapshots, which is cheap only because of this.
 - **All document changes go through `DocumentStore`.** Use `store.apply(label, fn, glyph?)` for one undo step, or `begin` / `update` / `commit` for gestures such as strokes (one stroke is one undo step). Pass the glyph codepoint so undo can jump to it. Never assign to the store's font directly.
-- **`core/` stays DOM-free** so it runs in Node (tests, future CLI). The same goes for `storage/projectFile.ts` and `automation/api.ts`.
+- **`core/` stays DOM-free** so it runs in Node (tests, the CLI). The same goes for `storage/projectFile.ts` and `automation/api.ts`.
 - **Commands.** Menus, shortcuts and toolbars all use the command registry (`ui/commands.ts`), with commands defined in `ui/appCommands.ts`, `ui/panelCommands.ts` and `editor/commands.ts`, and menus laid out in `ui/appMenus.ts`. Add a command there rather than wiring a handler to a button or key directly.
 - **Shortcuts:**
   - Never use Ctrl+Alt (it is AltGr on Polish and other layouts).

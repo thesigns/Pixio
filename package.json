@@ -14,14 +14,19 @@
   },
   "private": true,
   "type": "module",
+  "bin": {
+    "pixio": "dist-cli/pixio.mjs"
+  },
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:cli": "vite build -c vite.cli.config.ts",
+    "cli": "node dist-cli/pixio.mjs",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.cli.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
@@ -30,6 +35,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "fake-indexeddb": "^6.2.9",

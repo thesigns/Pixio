@@ -1,0 +1,8 @@
+{
+  // Node-side code: the CLI and its tests. Shares src/ with the browser app.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client"]
+  },
+  "include": ["cli", "tests/cli.test.ts", "src/**/*.d.ts", "tests/*.d.ts"]
+}

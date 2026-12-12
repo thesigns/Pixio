@@ -664,13 +664,19 @@ pixio info <file.pixio>              # metrics, glyph count, coverage
 
 **Behavior:**
 
-- Defaults: all three formats, output next to the input file.
-- WOFF uses Node's `CompressionStream`. WOFF2 uses the same WASM encoder as the browser.
+- Defaults: all three formats, output next to the input file. `--out` / `-o` creates the folder if needed.
+- `build` prints warnings to stderr (empty glyphs folded into one line) and refuses to build when validation reports errors.
+- `validate` and `info` accept `--json` for machine-readable output; messages are English (`ISSUE_MESSAGES` in `core/validate.ts`, shared with the API).
+- Exit codes: `0` success, `1` validation errors or a failed build, `2` bad usage, unreadable file or invalid project.
+- `SOURCE_DATE_EPOCH` fixes the `head` timestamps, for reproducible builds.
+- WOFF uses Node's `CompressionStream`. WOFF2 uses the same WASM encoder as the browser, imported directly from the `wawoff2` package.
 
 **Packaging and use:**
 
-- Bundled to `dist-cli/pixio.mjs` (built with Vite in library mode, or esbuild).
-- Exposed through the `bin` field in `package.json`, so `npx pixio` works.
+- `cli/pixio.ts` holds the commands and an exported `run(argv, io)` (used by the tests); `cli/main.ts` is the entry point.
+- `npm run build:cli` bundles `dist-cli/pixio.mjs` with Vite in SSR mode (`vite.cli.config.ts`, Node 20 target). Dependencies stay external; the browser-only WOFF2 path is dropped via `import.meta.env.SSR`.
+- `package.json` exposes it through `bin`, so `npx pixio` works inside the repository (and anywhere once the package is published to npm, which v1 does not do).
+- Type-checked with `tsconfig.cli.json` (Node types), separately from the browser code.
 - Allows agents and CI to build fonts from `.pixio` files without a browser.
 
 ### 9.3 WebMCP (future)
@@ -740,7 +746,7 @@ pixio/
 │  │  ├─ selection.ts      # floating selection, clipboard
 │  │  └─ commands.ts       # editor commands (edit, glyph, tools, view)
 │  ├─ ui/                  # DOM: shell, menubar, command registry, shortcuts, panels, preview, dialogs
-│  ├─ export/              # (milestone 6–7)
+│  ├─ export/
 │  │  ├─ outline.ts        # bitmap → contours
 │  │  ├─ binary.ts         # big-endian byte writer helpers
 │  │  ├─ ttf.ts            # TTF writer
@@ -756,7 +762,8 @@ pixio/
 │  ├─ i18n/                # en.ts, pl.ts, index.ts
 │  └─ styles/
 ├─ cli/
-│  └─ pixio.ts             # Node CLI entry (build / validate / info)
+│  ├─ pixio.ts             # Node CLI commands (build / validate / info), run()
+│  └─ main.ts              # CLI entry point
 ├─ docs/
 │  └─ automation.md        # API + CLI reference, agent workflow example
 └─ tests/                  # Vitest: bitmap, outline, ttf, projectFile, history, api, cli

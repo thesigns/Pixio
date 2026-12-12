@@ -1,4 +1,4 @@
-# Pixio automation API
+# Pixio automation API and CLI
 
 Pixio exposes `window.pixio` so that scripts and AI agents (for example Claude Code driving a browser) can draw and inspect a font. Every change goes through the same document store as the UI: it is one undo step, it is autosaved, and the editor shows it immediately.
 
@@ -91,3 +91,25 @@ const png = await pixio.renderText('Hi Hi', { scale: 6, showAdvances: true });
 6. Call `testFont()` and, if it is `ok`, `exportFont('woff2')` (or `'ttf'`, `'woff'`).
 
 To show an image returned by `renderText` to a human, set it as the `src` of an `<img>`; to save it, decode the base64 part of the data URL.
+
+## Command-line interface
+
+The `pixio` CLI builds and checks `.pixio` projects without a browser, e.g. in CI or from an agent's shell. It uses the same model, validation and export code as the editor.
+
+```sh
+npm run build:cli                     # once: bundles dist-cli/pixio.mjs
+npx pixio build MyFont.pixio          # WOFF2, WOFF and TTF next to the project
+npx pixio build MyFont.pixio --woff2 --out dist/fonts
+npx pixio validate MyFont.pixio       # exit code 1 when there are errors
+npx pixio info MyFont.pixio --json
+```
+
+| Command                                                 | Description                                                                                                                  |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `build <file> [--ttf] [--woff] [--woff2] [--out <dir>]` | Writes the chosen formats (all three by default) as `<PostScriptName>.<ext>`. Prints warnings to stderr and stops on errors. |
+| `validate <file> [--json]`                              | Prints errors and warnings, or a JSON report `{ file, errors, warnings, issues }`.                                           |
+| `info <file> [--json]`                                  | Metadata, metrics, PostScript name, glyph counts, codepoint range and coverage of each character set preset.                 |
+
+**Exit codes:** `0` success; `1` validation errors or a failed build; `2` bad usage, an unreadable file or an invalid project.
+
+**Reproducible builds:** set `SOURCE_DATE_EPOCH` (seconds since 1970) to fix the timestamps in the font, so identical projects give identical files.

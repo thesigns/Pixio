@@ -21,7 +21,7 @@ import {
 } from '../core/font';
 import { advanceWidth, suggestMetrics } from '../core/metrics';
 import type { DocumentStore } from '../core/store';
-import { type Issue, type IssueCode, validateFont } from '../core/validate';
+import { ISSUE_MESSAGES, type Issue, type IssueCode, validateFont } from '../core/validate';
 import type { Editor } from '../editor/editor';
 import { convertTtf } from '../export';
 import { buildTtf } from '../export/ttf';
@@ -104,13 +104,6 @@ export interface ApiHost {
 export class PixioApiError extends Error {
   override name = 'PixioApiError';
 }
-
-const ISSUE_MESSAGES: Record<IssueCode, string> = {
-  missingFamilyName: 'The font has no family name.',
-  noDrawnGlyphs: 'No glyph has any pixels.',
-  emptyGlyph: 'The glyph has no pixels.',
-  monoOverflow: 'The glyph extends outside the monospace cell.',
-};
 
 const fail = (message: string): never => {
   throw new PixioApiError(message);

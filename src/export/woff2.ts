@@ -45,7 +45,8 @@ async function loadInNode(): Promise<Compress> {
 }
 
 function loadEncoder(): Promise<Compress> {
-  encoder ??= typeof window === 'undefined' ? loadInNode() : loadInBrowser();
+  // `import.meta.env.SSR` is true in the CLI build, which drops the browser path.
+  encoder ??= import.meta.env.SSR || typeof window === 'undefined' ? loadInNode() : loadInBrowser();
   // Allow a retry after a failed load (e.g. offline).
   encoder.catch(() => {
     encoder = null;

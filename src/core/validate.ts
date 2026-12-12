@@ -11,6 +11,14 @@ export interface Issue {
   glyph?: number;
 }
 
+/** English descriptions for the API and CLI (the UI uses i18n). */
+export const ISSUE_MESSAGES: Record<IssueCode, string> = {
+  missingFamilyName: 'The font has no family name.',
+  noDrawnGlyphs: 'No glyph has any pixels.',
+  emptyGlyph: 'The glyph has no pixels.',
+  monoOverflow: 'The glyph extends outside the monospace cell.',
+};
+
 const WHITESPACE = /^\p{White_Space}$/u;
 
 export function isWhitespace(codepoint: number): boolean {
