@@ -1,5 +1,7 @@
 import './styles/main.css';
 import { App } from './app';
+import { createPixioApi } from './automation/api';
+import { canvasRasterizer } from './automation/rasterizer';
 import { createEditorCommands } from './editor/commands';
 import { Editor } from './editor/editor';
 import { initLocale, onLocaleChange } from './i18n';
@@ -29,3 +31,17 @@ onLocaleChange(() => {
   disposeShell = renderShell(root, app, editor);
 });
 installTabOverlay(app.lock);
+
+// Automation API for scripts and agents (docs/automation.md).
+Object.defineProperty(window, 'pixio', {
+  value: Object.freeze(
+    createPixioApi({
+      store: app.store,
+      editor,
+      isActive: () => app.lock.state === 'active',
+      newProject: (font) => app.newProject(font),
+      rasterizer: canvasRasterizer,
+    }),
+  ),
+  enumerable: true,
+});

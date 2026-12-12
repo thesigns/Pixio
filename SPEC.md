@@ -338,6 +338,10 @@ All values are editable in the _New project_ dialog (changing the cell height th
 
 **Font panel** (right, bottom): family name, mode, letter spacing (proportional) or cell width (monospace), cell height with a _Change…_ button, baseline (rows below), x-height and cap height (clamped to the ascent; lowering the ascent clamps them too), and a _Font settings…_ button.
 
+**Validate** (_Font → Validate_): lists errors and warnings; empty glyphs are collapsed into one line of clickable characters, and clicking a glyph opens it.
+
+**Help menu:** _Keyboard shortcuts_ (`F1`, generated from the command registry plus canvas gestures), _Automation API_ (a short intro pointing to `docs/automation.md`) and _About_.
+
 **Font settings dialog:** all metadata fields (family, style, version, designer, copyright, license, license URL), applied together as one undo step.
 
 **New project dialog** (_File → New…_, `Alt+Shift+N`): family name, vertical metrics, mode and spacing, and which presets to include (Basic Latin checked). When the current project has unsaved changes, the dialog says so and its _Create_ button is styled as destructive; there is no separate confirmation. The new project starts clean, without a file name.
@@ -365,11 +369,12 @@ Invalid values are never stored: inputs are clamped, and anything the model stil
 
 ## 6. Preview
 
-- A text input whose default is `The quick brown fox jumps over the lazy dog. Zażółć gęślą jaźń 0123456789`. Multiline is supported.
-- Scales: 1×, 2×, 3×, 4×, 8×.
-- **Model render (default):** drawn on a canvas directly from the model, and updated on every edit. Missing characters render as the `.notdef` box.
+- A multiline text input; the default is `The quick brown fox jumps over the lazy dog.` / `Zażółć gęślą jaźń 0123456789` on two lines. Tabs count as four spaces. No wrapping (the preview scrolls).
+- Scales: 1×, 2×, 3×, 4×, 8×. The text, scale and the advance-box toggle are remembered in `localStorage`.
+- **Model render (default):** drawn on a canvas directly from the model, snapped to device pixels, and updated on every edit including strokes in progress. Missing characters render as the `.notdef` box (a hollow rectangle from the baseline to the cap height, half the cell height wide) in a distinct color.
+- Occurrences of the current glyph are highlighted. Clicking a character opens its glyph; hovering shows the character and its code.
 - **Font test:** builds the TTF in memory, loads it via `FontFace` and renders the text as real HTML/CSS text. This shows exactly what users of the exported font will see. It is refreshed on demand, or automatically with a debounce.
-- Optional: show the advance boxes.
+- Optional: show the advance boxes (alternating shades).
 
 ---
 
@@ -609,6 +614,14 @@ interface PixioApi {
   testFont(text: string): Promise<{ ok: boolean; error?: string }>; // load the built TTF via FontFace (OTS check)
 }
 ```
+
+**Implementation notes:**
+
+- `getGlyph` also returns `char` and the computed `advance`. `addGlyphs(text)` accepts the same input as the _Add glyphs_ dialog. `help()` returns a short overview for console discovery. `setMetrics` takes `{ anchor: 'top' | 'bottom' }` for `cellHeight` changes. `newFont` accepts `charsets` and suggests vertical metrics when only `cellHeight` is given; like _File → New_ it clears the history.
+- Unknown keys in `setMetrics`, `setMeta` and `newFont` are rejected rather than ignored.
+- Changes are refused (with an error) in an inactive tab (§7.1) and during a drawing gesture.
+- `renderText` uses black on white with red `.notdef` boxes; `renderGlyphSheet` labels each cell with the character and code and shows the advance box and baseline.
+- `window.pixio` is a frozen, non-writable property.
 
 **Documentation:** `docs/automation.md` contains the API reference and an example agent workflow.
 

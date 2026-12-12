@@ -5,7 +5,6 @@ import {
   DEFAULT_METRICS,
   type Font,
   type FontMeta,
-  type FontMetrics,
   LIMITS,
   addGlyphs,
   changeCellHeight,
@@ -19,6 +18,7 @@ import { h } from './dom';
 import { openDialog } from './dialog';
 import { checkboxField, numberField, selectField, textField } from './form';
 import { applySafely } from './glyphPanel';
+import { suggestMetrics } from '../core/metrics';
 
 const CHARSET_IDS: readonly CharsetId[] = ['basic-latin', 'latin-1', 'polish', 'latin-ext-a'];
 const clamp = (value: number, min: number, max: number): number =>
@@ -27,20 +27,6 @@ const intValue = (input: HTMLInputElement, fallback: number): number => {
   const value = Number.parseInt(input.value, 10);
   return Number.isFinite(value) ? value : fallback;
 };
-
-/** Vertical metrics suggested for a cell height (matches the defaults at 12 px). */
-export function suggestMetrics(
-  cellHeight: number,
-): Pick<FontMetrics, 'baseline' | 'xHeight' | 'capHeight'> {
-  const baseline = clamp(Math.round(cellHeight * 0.25), 0, cellHeight - 1);
-  const capHeight = clamp(
-    cellHeight - baseline - Math.max(1, Math.round(cellHeight * 0.15)),
-    1,
-    cellHeight - baseline,
-  );
-  const xHeight = clamp(Math.round(capHeight * 0.72), 1, capHeight);
-  return { baseline, xHeight, capHeight };
-}
 
 // --- New project ---------------------------------------------------------------
 

@@ -1,0 +1,176 @@
+import { version } from '../../package.json';
+import { formatCodepoint } from '../core/font';
+import { validateFont } from '../core/validate';
+import { glyphLabel } from '../editor/canvas';
+import type { Editor } from '../editor/editor';
+import { type MessageKey, t } from '../i18n';
+import { APP_MENUS } from './appMenus';
+import { type Command, allCommands } from './commands';
+import { h } from './dom';
+import { openDialog } from './dialog';
+
+function infoDialog(title: string, body: HTMLElement, className = ''): void {
+  void openDialog({
+    title,
+    body,
+    className,
+    buttons: [{ label: t('dialog.close'), value: 'close', kind: 'primary' }],
+  }).result;
+}
+
+const shortcutsOf = (command: Command): string[] =>
+  command.shortcut ? [command.shortcut, ...(command.altShortcuts ?? [])] : [];
+
+/** All shortcuts, grouped by menu, plus canvas gestures. Generated from the command registry. */
+export function shortcutsDialog(): void {
+  const commands = allCommands();
+  const inMenus = new Set<string>();
+  const section = (title: string, rows: [string, string][]): HTMLElement[] =>
+    rows.length === 0
+      ? []
+      : [
+          h('h3', { class: 'form-section' }, title),
+          h(
+            'table',
+            { class: 'shortcut-table' },
+            ...rows.map(([label, keys]) =>
+              h('tr', {}, h('td', {}, label), h('td', {}, h('kbd', {}, keys))),
+            ),
+          ),
+        ];
+
+  const sections = APP_MENUS.flatMap((menu) => {
+    const rows: [string, string][] = [];
+    for (const id of menu.items) {
+      if (id === '-') continue;
+      inMenus.add(id);
+      const command = commands.find((c) => c.id === id);
+      if (command?.shortcut) rows.push([t(command.label), shortcutsOf(command).join('  ·  ')]);
+    }
+    return section(t(menu.label), rows);
+  });
+
+  // Commands without a menu entry (arrow keys etc.), merged by label.
+  const other = new Map<MessageKey, string[]>();
+  for (const command of commands) {
+    if (inMenus.has(command.id) || !command.shortcut) continue;
+    other.set(command.label, [...(other.get(command.label) ?? []), ...shortcutsOf(command)]);
+  }
+  const canvasRows: [string, string][] = [
+    ...[...other].map(([label, keys]): [string, string] => [t(label), keys.join('  ')]),
+    [t('help.pan'), t('help.panKeys')],
+    [t('help.zoom'), t('help.zoomKeys')],
+    [t('help.snap'), 'Shift'],
+    [t('help.tempEraser'), t('help.rightClick')],
+  ];
+
+  infoDialog(
+    t('cmd.help.shortcuts'),
+    h('div', { class: 'help-body' }, ...sections, ...section(t('help.canvas'), canvasRows)),
+    'dialog-wide',
+  );
+}
+
+export function apiDialog(): void {
+  infoDialog(
+    t('cmd.help.api'),
+    h(
+      'div',
+      { class: 'help-body' },
+      h('p', {}, t('help.api.intro')),
+      h(
+        'pre',
+        { class: 'code' },
+        "pixio.help()\npixio.setGlyph('A', { pixels: [/* rows of . and # */] })\nawait pixio.renderText('Hello')",
+      ),
+      h('p', {}, t('help.api.docs'), ' ', h('code', {}, 'docs/automation.md')),
+    ),
+    'dialog-wide',
+  );
+}
+
+export function aboutDialog(): void {
+  infoDialog(
+    t('cmd.help.about'),
+    h(
+      'div',
+      { class: 'help-body' },
+      h('p', {}, h('strong', {}, `Pixio ${version}`), ' — ', t('app.tagline')),
+      h('p', {}, '© 2026 Jakub W. Adamczyk · ', t('help.license')),
+    ),
+  );
+}
+
+/** Lists validation issues; clicking a glyph issue opens that glyph. */
+export function validateDialog(editor: Editor): void {
+  const issues = validateFont(editor.store.font);
+  let close = (): void => {};
+  const glyphLink = (
+    cp: number,
+    text = `${glyphLabel(cp)} ${formatCodepoint(cp)}`,
+  ): HTMLElement => {
+    const link = h(
+      'button',
+      { class: 'link-btn', type: 'button', title: formatCodepoint(cp) },
+      text,
+    );
+    link.addEventListener('click', () => {
+      editor.selectGlyph(cp);
+      close();
+    });
+    return link;
+  };
+  const issueItem = (level: 'error' | 'warning', ...content: (Node | string)[]): HTMLElement =>
+    h(
+      'li',
+      { class: `issue issue-${level}` },
+      h('span', { class: 'issue-level' }, t(`validate.${level}`)),
+      ...content,
+    );
+
+  // Empty glyphs are common while drawing, so they are collapsed into one line.
+  const empty = issues.filter((i) => i.code === 'emptyGlyph').map((i) => i.glyph!);
+  const items = issues
+    .filter((i) => i.code !== 'emptyGlyph')
+    .map((issue) =>
+      issue.glyph === undefined
+        ? issueItem(issue.level, h('span', {}, t(`issue.${issue.code}` as MessageKey)))
+        : issueItem(
+            issue.level,
+            glyphLink(issue.glyph),
+            h('span', {}, t(`issue.${issue.code}` as MessageKey)),
+          ),
+    );
+  if (empty.length > 0) {
+    items.push(
+      issueItem(
+        'warning',
+        h(
+          'div',
+          { class: 'issue-glyphs' },
+          h('div', {}, t('validate.emptyGlyphs', { count: empty.length })),
+          h('div', { class: 'issue-chips' }, ...empty.map((cp) => glyphLink(cp, glyphLabel(cp)))),
+        ),
+      ),
+    );
+  }
+  const list =
+    issues.length === 0
+      ? h('p', { class: 'validate-ok' }, t('validate.ok'))
+      : h('ul', { class: 'issue-list' }, ...items);
+  const errors = issues.filter((i) => i.level === 'error').length;
+  const dialog = openDialog({
+    title: t('cmd.font.validate'),
+    body: h(
+      'div',
+      { class: 'help-body' },
+      issues.length > 0
+        ? h('p', {}, t('validate.summary', { errors, warnings: issues.length - errors }))
+        : null,
+      list,
+    ),
+    className: 'dialog-wide',
+    buttons: [{ label: t('dialog.close'), value: 'close', kind: 'primary' }],
+  });
+  close = () => dialog.close(null);
+}

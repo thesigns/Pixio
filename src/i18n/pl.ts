@@ -79,7 +79,10 @@ export const pl: Messages = {
   'panel.font': 'Font',
   'panel.preview': 'Podgląd',
 
-  'placeholder.preview': 'Tu pojawi się podgląd.',
+  'preview.text': 'Tekst podglądu',
+  'preview.scale': 'Skala',
+  'preview.advances': 'Pola kroku',
+  'preview.missing': 'brak',
 
   'project.unsaved': 'Niezapisane zmiany',
 
@@ -171,5 +174,28 @@ export const pl: Messages = {
   'fontSettings.title': 'Ustawienia fontu',
   'cmd.glyph.find': 'Znajdź glif',
 
+  'dialog.close': 'Zamknij',
+  'help.canvas': 'Płótno',
+  'help.pan': 'Przesuwanie',
+  'help.panKeys': 'Spacja + przeciągnięcie, środkowy przycisk',
+  'help.zoom': 'Powiększenie',
+  'help.zoomKeys': 'Kółko myszy',
+  'help.snap': 'Linia co 45°',
+  'help.tempEraser': 'Gumka podczas rysowania',
+  'help.rightClick': 'Prawy przycisk myszy',
+  'help.api.intro':
+    'Skrypty i agenci AI mogą rysować i sprawdzać font przez obiekt window.pixio. Otwórz konsolę przeglądarki i spróbuj:',
+  'help.api.docs': 'Pełna dokumentacja i przykładowy przepływ pracy agenta:',
+  'help.license': 'Licencja MIT',
+  'validate.ok': 'Nie znaleziono problemów.',
+  'validate.error': 'Błąd',
+  'validate.warning': 'Ostrzeżenie',
+  'validate.summary': 'Błędy: {errors}, ostrzeżenia: {warnings}',
+  'issue.missingFamilyName': 'Font nie ma nazwy rodziny.',
+  'issue.noDrawnGlyphs': 'Żaden glif nie ma jeszcze pikseli.',
+  'issue.emptyGlyph': 'Pusty glif.',
+  'issue.monoOverflow': 'Wystaje poza komórkę monospace.',
+  'cmd.font.cellHeight': 'Zmień wysokość komórki…',
+  'validate.emptyGlyphs': 'Puste glify: {count}',
   'common.comingSoon': 'Wkrótce',
 };

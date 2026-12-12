@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { bitmapFromRows } from '../src/core/bitmap';
 import { createFont, getGlyph, setGlyph } from '../src/core/font';
-import { heightChangeCrops, suggestMetrics } from '../src/ui/dialogs';
+import { suggestMetrics } from '../src/core/metrics';
+import { heightChangeCrops } from '../src/ui/dialogs';
 import { matchesGlyphQuery, parseGlyphQuery } from '../src/ui/glyphGrid';
 
 describe('suggestMetrics', () => {

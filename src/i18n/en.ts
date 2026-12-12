@@ -77,7 +77,10 @@ export const en = {
   'panel.font': 'Font',
   'panel.preview': 'Preview',
 
-  'placeholder.preview': 'The preview will appear here.',
+  'preview.text': 'Preview text',
+  'preview.scale': 'Scale',
+  'preview.advances': 'Advance boxes',
+  'preview.missing': 'missing',
 
   'project.unsaved': 'Unsaved changes',
 
@@ -169,6 +172,29 @@ export const en = {
   'fontSettings.title': 'Font settings',
   'cmd.glyph.find': 'Find glyph',
 
+  'dialog.close': 'Close',
+  'help.canvas': 'Canvas',
+  'help.pan': 'Pan',
+  'help.panKeys': 'Space + drag, middle button',
+  'help.zoom': 'Zoom',
+  'help.zoomKeys': 'Mouse wheel',
+  'help.snap': 'Snap line to 45°',
+  'help.tempEraser': 'Erase while drawing',
+  'help.rightClick': 'Right mouse button',
+  'help.api.intro':
+    'Scripts and AI agents can draw and inspect the font through the window.pixio object. Open the browser console and try:',
+  'help.api.docs': 'Full reference and an example agent workflow:',
+  'help.license': 'MIT License',
+  'validate.ok': 'No problems found.',
+  'validate.error': 'Error',
+  'validate.warning': 'Warning',
+  'validate.summary': 'Errors: {errors}, warnings: {warnings}',
+  'issue.missingFamilyName': 'The font has no family name.',
+  'issue.noDrawnGlyphs': 'No glyph has any pixels yet.',
+  'issue.emptyGlyph': 'Empty glyph.',
+  'issue.monoOverflow': 'Extends outside the monospace cell.',
+  'cmd.font.cellHeight': 'Change cell height…',
+  'validate.emptyGlyphs': 'Empty glyphs: {count}',
   'common.comingSoon': 'Coming soon',
 } as const;
 

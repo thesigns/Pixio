@@ -1,6 +1,7 @@
 import type { App } from '../app';
 import { getLocale, setLocale } from '../i18n';
 import type { Command } from './commands';
+import { aboutDialog, apiDialog, shortcutsDialog } from './helpDialogs';
 
 /**
  * App-level commands (file, undo/redo, font, language, help). Editor commands live in
@@ -50,8 +51,6 @@ export function createAppCommands(app: App): Command[] {
       isEnabled: () => store.canRedo,
     },
 
-    { id: 'font.validate', label: 'cmd.font.validate' },
-
     {
       id: 'view.language.en',
       label: 'lang.en',
@@ -65,8 +64,8 @@ export function createAppCommands(app: App): Command[] {
       isChecked: () => getLocale() === 'pl',
     },
 
-    { id: 'help.shortcuts', label: 'cmd.help.shortcuts' },
-    { id: 'help.api', label: 'cmd.help.api' },
-    { id: 'help.about', label: 'cmd.help.about' },
+    { id: 'help.shortcuts', label: 'cmd.help.shortcuts', shortcut: 'F1', run: shortcutsDialog },
+    { id: 'help.api', label: 'cmd.help.api', run: apiDialog },
+    { id: 'help.about', label: 'cmd.help.about', run: aboutDialog },
   ];
 }

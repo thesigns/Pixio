@@ -1,7 +1,7 @@
 import type { App } from '../app';
 import { createGlyphCanvas } from '../editor/canvas';
 import type { Editor } from '../editor/editor';
-import { t, type MessageKey } from '../i18n';
+import { t } from '../i18n';
 import { APP_MENUS } from './appMenus';
 import { getCommand, runCommand } from './commands';
 import { h } from './dom';
@@ -9,6 +9,7 @@ import { createFontPanel } from './fontPanel';
 import { createGlyphGrid } from './glyphGrid';
 import { createGlyphPanel } from './glyphPanel';
 import { createMenuBar } from './menubar';
+import { createPreview } from './preview';
 
 /** Toolbar buttons: tool command id and icon. Labels and shortcuts come from the commands. */
 const TOOLBAR: readonly { command: string; icon: string }[] = [
@@ -45,15 +46,6 @@ function topbar(app: App, disposers: (() => void)[]): HTMLElement {
     createMenuBar(APP_MENUS),
     h('div', { class: 'spacer' }),
     projectLabel(app, disposers),
-  );
-}
-
-function panel(title: MessageKey, className: string, placeholder: MessageKey): HTMLElement {
-  return h(
-    'section',
-    { class: `panel ${className}`, 'aria-label': t(title) },
-    h('header', { class: 'panel-title' }, t(title)),
-    h('div', { class: 'panel-body' }, h('p', { class: 'placeholder' }, t(placeholder))),
   );
 }
 
@@ -105,7 +97,7 @@ export function renderShell(root: HTMLElement, app: App, editor: Editor): () => 
         createGlyphPanel(editor, disposers),
         createFontPanel(editor, disposers),
       ),
-      panel('panel.preview', 'preview', 'placeholder.preview'),
+      createPreview(editor, disposers),
     ),
   );
   return () => disposers.forEach((dispose) => dispose());

@@ -43,3 +43,21 @@ export function suggestMonoAdvance(font: Font): number {
   }
   return Math.min(LIMITS.monoAdvanceMax, Math.max(LIMITS.monoAdvanceMin, best));
 }
+
+/** Vertical metrics suggested for a cell height (matches the defaults at 12 px). */
+export function suggestMetrics(
+  cellHeight: number,
+): Pick<FontMetrics, 'baseline' | 'xHeight' | 'capHeight'> {
+  const baseline = clampInt(Math.round(cellHeight * 0.25), 0, cellHeight - 1);
+  const capHeight = clampInt(
+    cellHeight - baseline - Math.max(1, Math.round(cellHeight * 0.15)),
+    1,
+    cellHeight - baseline,
+  );
+  const xHeight = clampInt(Math.round(capHeight * 0.72), 1, capHeight);
+  return { baseline, xHeight, capHeight };
+}
+
+function clampInt(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}

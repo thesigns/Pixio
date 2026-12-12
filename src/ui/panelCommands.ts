@@ -4,6 +4,7 @@ import type { Editor } from '../editor/editor';
 import type { Command } from './commands';
 import { addGlyphsDialog, cellHeightDialog, fontSettingsDialog, newProjectDialog } from './dialogs';
 import { applySafely } from './glyphPanel';
+import { validateDialog } from './helpDialogs';
 
 /** Commands backed by panels and dialogs: new project, glyph set and font settings. */
 export function createPanelCommands(app: App, editor: Editor): Command[] {
@@ -34,7 +35,12 @@ export function createPanelCommands(app: App, editor: Editor): Command[] {
         search?.select();
       },
     },
+    { id: 'font.validate', label: 'cmd.font.validate', run: () => validateDialog(editor) },
     { id: 'font.settings', label: 'cmd.font.settings', run: () => void fontSettingsDialog(editor) },
-    { id: 'font.cellHeight', label: 'font.cellHeight', run: () => void cellHeightDialog(editor) },
+    {
+      id: 'font.cellHeight',
+      label: 'cmd.font.cellHeight',
+      run: () => void cellHeightDialog(editor),
+    },
   ];
 }
