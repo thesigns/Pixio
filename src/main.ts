@@ -2,6 +2,7 @@ import './styles/main.css';
 import { App } from './app';
 import { createPixioApi } from './automation/api';
 import { canvasRasterizer } from './automation/rasterizer';
+import { testFontInBrowser } from './export/fontTest';
 import { createEditorCommands } from './editor/commands';
 import { Editor } from './editor/editor';
 import { initLocale, onLocaleChange } from './i18n';
@@ -41,6 +42,7 @@ Object.defineProperty(window, 'pixio', {
       isActive: () => app.lock.state === 'active',
       newProject: (font) => app.newProject(font),
       rasterizer: canvasRasterizer,
+      testFont: testFontInBrowser,
     }),
   ),
   enumerable: true,

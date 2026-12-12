@@ -1,7 +1,14 @@
-import { formatCodepoint } from '../core/font';
+import { type Font, formatCodepoint } from '../core/font';
 import { DEFAULT_PREVIEW_TEXT, type TextLayout, glyphAt, layoutText } from '../core/textLayout';
 import { glyphLabel } from '../editor/canvas';
 import type { Editor } from '../editor/editor';
+import {
+  type LoadedTestFont,
+  fontLoadError,
+  loadTestFont,
+  unloadTestFont,
+} from '../export/fontTest';
+import { buildTtf } from '../export/ttf';
 import { t } from '../i18n';
 import { h } from './dom';
 import { checkboxField } from './form';
@@ -10,14 +17,26 @@ import { DARK_PALETTE, type PaintedText, paintLayout } from './textPainter';
 export const PREVIEW_SCALES = [1, 2, 3, 4, 8] as const;
 const STORAGE_KEY = 'pixio.preview';
 
+type PreviewMode = 'model' | 'font';
+
 interface PreviewSettings {
   text: string;
   scale: number;
   advances: boolean;
+  /** Model render, or the exported TTF rendered as real text (font test). */
+  mode: PreviewMode;
 }
 
+/** Delay before rebuilding the test font after an edit. */
+const FONT_TEST_DELAY = 300;
+
 function loadSettings(): PreviewSettings {
-  const defaults: PreviewSettings = { text: DEFAULT_PREVIEW_TEXT, scale: 3, advances: false };
+  const defaults: PreviewSettings = {
+    text: DEFAULT_PREVIEW_TEXT,
+    scale: 3,
+    advances: false,
+    mode: 'model',
+  };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaults;
@@ -26,6 +45,7 @@ function loadSettings(): PreviewSettings {
       text: typeof value.text === 'string' ? value.text : defaults.text,
       scale: PREVIEW_SCALES.includes(value.scale as never) ? value.scale! : defaults.scale,
       advances: typeof value.advances === 'boolean' ? value.advances : defaults.advances,
+      mode: value.mode === 'font' ? 'font' : 'model',
     };
   } catch {
     return defaults;
@@ -61,16 +81,88 @@ export function createPreview(editor: Editor, disposers: (() => void)[]): HTMLEl
   scale.value = String(settings.scale);
   const advances = checkboxField(t('preview.advances'), settings.advances);
 
+  const mode = h(
+    'select',
+    { class: 'input', 'aria-label': t('preview.mode') },
+    h('option', { value: 'model' }, t('preview.mode.model')),
+    h('option', { value: 'font' }, t('preview.mode.font')),
+  );
+  mode.value = settings.mode;
+  mode.title = t('preview.mode.hint');
+
   const canvas = h('canvas', { class: 'preview-canvas' });
-  const scroll = h('div', { class: 'preview-scroll' }, canvas);
+  const fontText = h('div', { class: 'preview-font' });
+  const status = h('div', { class: 'preview-status' });
+  const scroll = h('div', { class: 'preview-scroll' }, canvas, fontText);
 
   let layout: TextLayout | null = null;
   let painted: PaintedText | null = null;
   let cell = 1;
   let frame = 0;
 
+  // --- Font test: the exported TTF loaded through the browser ---
+  let testFont: LoadedTestFont | null = null;
+  let fontTimer = 0;
+  let fontBuild = 0;
+  let fontFont: Font | null = null;
+
+  const showFontText = (): void => {
+    const size = editor.store.font.metrics.cellHeight * settings.scale;
+    fontText.textContent = settings.text;
+    fontText.style.fontSize = `${size}px`;
+    fontText.style.lineHeight = `${size}px`;
+    fontText.style.padding = `${2 * settings.scale}px`;
+  };
+
+  const rebuildFont = async (): Promise<void> => {
+    fontTimer = 0;
+    const font = editor.store.font;
+    if (font === fontFont) return;
+    fontFont = font;
+    const build = ++fontBuild;
+    try {
+      const bytes = buildTtf(font);
+      const loaded = await loadTestFont(bytes);
+      if (build !== fontBuild) {
+        unloadTestFont(loaded); // a newer build superseded this one
+        return;
+      }
+      unloadTestFont(testFont);
+      testFont = loaded;
+      fontText.style.fontFamily = `"${loaded.family}", monospace`;
+      status.textContent = t('preview.fontStatus', { size: (bytes.length / 1024).toFixed(1) });
+      status.classList.remove('is-error');
+    } catch (error) {
+      if (build !== fontBuild) return;
+      status.textContent = t('preview.fontError', { detail: fontLoadError(error) });
+      status.classList.add('is-error');
+    }
+    showFontText();
+  };
+
+  const scheduleFont = (delay: number): void => {
+    clearTimeout(fontTimer);
+    fontTimer = window.setTimeout(() => void rebuildFont(), delay);
+  };
+
+  const applyMode = (): void => {
+    const font = settings.mode === 'font';
+    canvas.hidden = font;
+    fontText.hidden = !font;
+    status.hidden = !font;
+    advances.input.disabled = font;
+    if (font) {
+      showFontText();
+      scheduleFont(0);
+    }
+  };
+
   const render = (): void => {
     frame = 0;
+    if (settings.mode === 'font') {
+      showFontText();
+      return;
+    }
     const dpr = window.devicePixelRatio || 1;
     cell = Math.max(1, Math.round(settings.scale * dpr));
     layout = layoutText(editor.store.font, settings.text);
@@ -120,6 +212,12 @@ export function createPreview(editor: Editor, disposers: (() => void)[]): HTMLEl
     save();
     schedule();
   });
+  mode.addEventListener('change', () => {
+    settings.mode = mode.value === 'font' ? 'font' : 'model';
+    save();
+    applyMode();
+    schedule();
+  });
   advances.input.addEventListener('change', () => {
     settings.advances = advances.input.checked;
     save();
@@ -127,11 +225,24 @@ export function createPreview(editor: Editor, disposers: (() => void)[]): HTMLEl
   });
 
   // Every document change (live strokes included) and glyph selection re-renders.
-  disposers.push(editor.store.subscribe(schedule), editor.subscribe(schedule));
-  disposers.push(() => cancelAnimationFrame(frame));
+  disposers.push(
+    editor.store.subscribe((change) => {
+      schedule();
+      // The test font is rebuilt after committed changes only, not mid-stroke.
+      if (settings.mode === 'font' && change.reason !== 'preview') scheduleFont(FONT_TEST_DELAY);
+    }),
+    editor.subscribe(schedule),
+  );
+  disposers.push(() => {
+    cancelAnimationFrame(frame);
+    clearTimeout(fontTimer);
+    fontBuild++;
+    unloadTestFont(testFont);
+  });
   const dprQuery = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
   dprQuery.addEventListener('change', schedule);
   disposers.push(() => dprQuery.removeEventListener('change', schedule));
+  applyMode();
   render();
 
   return h(
@@ -145,7 +256,8 @@ export function createPreview(editor: Editor, disposers: (() => void)[]): HTMLEl
         'div',
         { class: 'preview-controls' },
         text,
-        h('div', { class: 'preview-options' }, scale, advances.row),
+        h('div', { class: 'preview-options' }, mode, scale, advances.row),
+        status,
       ),
       scroll,
     ),

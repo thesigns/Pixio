@@ -56,9 +56,14 @@ Spacing: in proportional mode the advance is `leftBearing + width + advanceAdjus
 | `renderGlyphSheet({ scale?, columns? })`      | PNG data URL of every glyph in a labelled grid, with the advance box and the baseline.                                       |
 | `validate()`                                  | `{ level, code, message, glyph? }[]`: `missingFamilyName` (error), `noDrawnGlyphs`, `emptyGlyph`, `monoOverflow` (warnings). |
 
-### Export (coming with TTF export)
+### Export
 
-`exportFont(format)` and `testFont(text)` exist but currently reject with "not implemented yet".
+| Call                | Description                                                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `exportFont('ttf')` | The font as TTF bytes (`Uint8Array`). Fails when `validate()` reports errors. `'woff'` and `'woff2'` are not implemented yet. |
+| `testFont(text?)`   | Loads the built TTF in the browser (Chrome checks it with its OTS sanitizer) and reports `{ ok, error? }`.                    |
+
+To save the bytes from a script, wrap them in a `Blob` (`type: 'font/ttf'`) and download it.
 
 ## Example
 
@@ -83,5 +88,6 @@ const png = await pixio.renderText('Hi Hi', { scale: 6, showAdvances: true });
 3. Draw the rest of the character set in batches, keeping stem widths, x-height and spacing consistent with the references.
 4. Inspect `renderText` output for words that stress spacing (`minimum`, `HOLIDAY`, `0123456789`) and fix glyphs or `leftBearing` / `advanceAdjust`.
 5. Run `validate()` and resolve what it reports.
+6. Call `testFont()` and, if it is `ok`, `exportFont('ttf')`.
 
 To show an image returned by `renderText` to a human, set it as the `src` of an `<img>`; to save it, decode the base64 part of the data URL.

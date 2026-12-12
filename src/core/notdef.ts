@@ -6,6 +6,13 @@ export function notdefWidth(metrics: FontMetrics): number {
   return Math.max(1, Math.round(metrics.cellHeight / 2));
 }
 
+/** Advance of the `.notdef` glyph, following the font's spacing like any other glyph. */
+export function notdefAdvance(metrics: FontMetrics): number {
+  return metrics.mode === 'monospace'
+    ? metrics.monoAdvance
+    : Math.max(0, notdefWidth(metrics) + metrics.letterSpacing);
+}
+
 /**
  * The `.notdef` glyph shown for missing characters: a hollow rectangle from the
  * baseline up to the cap height (or the ascent when the cap height is 0).

@@ -23,6 +23,7 @@ import { advanceWidth, suggestMetrics } from '../core/metrics';
 import type { DocumentStore } from '../core/store';
 import { type Issue, type IssueCode, validateFont } from '../core/validate';
 import type { Editor } from '../editor/editor';
+import { buildTtf } from '../export/ttf';
 import {
   type GlyphJson,
   type PixioFileJson,
@@ -31,7 +32,7 @@ import {
   glyphToJson,
 } from '../storage/projectFile';
 
-export const API_VERSION = '1.0.0';
+export const API_VERSION = '1.1.0';
 
 /** A glyph reference: a single character (`'a'`), a code (`'U+0061'`) or a codepoint number. */
 export type GlyphRef = string | number;
@@ -95,6 +96,8 @@ export interface ApiHost {
   /** Replaces the project like File → New (clears history and the file name). */
   newProject(font: Font): void;
   rasterizer?: Rasterizer;
+  /** Loads font bytes in the browser and reports whether it accepted them. */
+  testFont?: (bytes: Uint8Array, text: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export class PixioApiError extends Error {
@@ -391,16 +394,25 @@ export function createPixioApi(host: ApiHost) {
       }));
     },
 
-    // --- Export (milestone 6) ---
+    // --- Export ---
 
-    exportFont(format: 'ttf' | 'woff' | 'woff2'): Promise<Uint8Array> {
-      return Promise.reject(new PixioApiError(`Export to ${format} is not implemented yet`));
+    /** Builds the font file. Fails if validation reports errors. */
+    async exportFont(format: 'ttf' | 'woff' | 'woff2' = 'ttf'): Promise<Uint8Array> {
+      const errors = validateFont(store.font).filter((i) => i.level === 'error');
+      if (errors.length > 0) {
+        fail(`Cannot export: ${errors.map((e) => ISSUE_MESSAGES[e.code]).join(' ')}`);
+      }
+      if (format === 'ttf') return buildTtf(store.font);
+      if (format === 'woff' || format === 'woff2') {
+        return fail(`Export to ${format} is not implemented yet`);
+      }
+      return fail(`Unknown format "${String(format)}": use 'ttf', 'woff' or 'woff2'`);
     },
 
-    testFont(_text: string): Promise<{ ok: boolean; error?: string }> {
-      return Promise.reject(
-        new PixioApiError('testFont is not implemented yet (needs TTF export)'),
-      );
+    /** Builds the TTF and loads it in the browser, which validates it (OTS in Chrome). */
+    async testFont(text = 'Hamburgefonstiv'): Promise<{ ok: boolean; error?: string }> {
+      const tester = host.testFont ?? fail('Font loading is not available in this environment.');
+      return tester(buildTtf(store.font), String(text));
     },
   };
 }
@@ -416,5 +428,6 @@ Glyphs    listGlyphs() getGlyph(ref) setGlyph(ref, {pixels, leftBearing?, advanc
           setGlyphs({ref: input, ...}) removeGlyph(ref) addGlyphs('ł U+2190-U+2193') addCharset(id)
 Editor    selectGlyph(ref) undo() redo()
 Feedback  renderText(text, {scale, showAdvances}) renderGlyphSheet({scale, columns}) validate()
+Export    exportFont('ttf') → Uint8Array, testFont(text) → {ok, error?}
 
 Every change is one undo step, autosaved and shown in the editor.`;

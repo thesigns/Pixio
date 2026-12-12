@@ -373,7 +373,7 @@ Invalid values are never stored: inputs are clamped, and anything the model stil
 - Scales: 1×, 2×, 3×, 4×, 8×. The text, scale and the advance-box toggle are remembered in `localStorage`.
 - **Model render (default):** drawn on a canvas directly from the model, snapped to device pixels, and updated on every edit including strokes in progress. Missing characters render as the `.notdef` box (a hollow rectangle from the baseline to the cap height, half the cell height wide) in a distinct color.
 - Occurrences of the current glyph are highlighted. Clicking a character opens its glyph; hovering shows the character and its code.
-- **Font test:** builds the TTF in memory, loads it via `FontFace` and renders the text as real HTML/CSS text. This shows exactly what users of the exported font will see. It is refreshed on demand, or automatically with a debounce.
+- **Font test:** builds the TTF in memory, loads it via `FontFace` and renders the text as real HTML/CSS text at `cellHeight × scale` px. This shows exactly what users of the exported font will see. It is rebuilt automatically 300 ms after each committed change (not mid-stroke); the status line shows the file size or the load error. Chosen with a _Model / Font test_ selector next to the scale.
 - Optional: show the advance boxes (alternating shades).
 
 ---
@@ -530,6 +530,17 @@ The writer is custom-built. `opentype.js` writes CFF-flavored OTF, not `glyf`-ba
 - Tables sorted by tag, 4-byte aligned, with correct checksums.
 - `checkSumAdjustment` is computed over the whole file.
 
+**Implementation notes (milestone 6):**
+
+- `src/export/outline.ts` traces bitmaps as in §8.3; `src/export/ttf.ts` writes the tables; `src/export/binary.ts` holds the big-endian writer and checksums.
+- `head.flags = 0x000B` (baseline at y=0, lsb = xMin, integer ppem). Output is deterministic for a given date.
+- Glyph flags are run-length encoded; coordinates use the short forms where possible.
+- Advances are clamped to 511 px (65408 units, the uint16 limit).
+- Styles: `Bold` / `Italic` in the style name set `macStyle`, `fsSelection` and `usWeightClass`. Non-standard styles (anything but Regular, Bold, Italic, Bold Italic) write `Family Style` / `Regular` as names 1/2 plus typographic names 16/17.
+- OS/2: vendor `NONE`; Unicode range bits for the blocks Pixio's presets and common symbols touch; code page bits 1252, 1250, 1251, 1253 by coverage; strikeout one pixel thick through the middle of the x-height; `post` underline one pixel, one row below the baseline row.
+- The PostScript name strips diacritics (`Łódź` → `Lodz`).
+- Until the export dialog (milestone 7), _File → Export_ (`Ctrl+Shift+E`) downloads `<PostScriptName>.ttf` directly, refusing when validation reports errors.
+
 ### 8.5 WOFF (1.0)
 
 - Each table is compressed with `CompressionStream('deflate')`, which produces zlib, as WOFF requires.
@@ -617,6 +628,7 @@ interface PixioApi {
 
 **Implementation notes:**
 
+- `exportFont` fails when validation reports errors. `testFont(text)` builds the TTF, loads it with `FontFace` (Chrome runs OTS on it) and checks `document.fonts.check` for the text; the face is removed afterwards. Both arrived in API 1.1.0; WOFF/WOFF2 still reject until milestone 7.
 - `getGlyph` also returns `char` and the computed `advance`. `addGlyphs(text)` accepts the same input as the _Add glyphs_ dialog. `help()` returns a short overview for console discovery. `setMetrics` takes `{ anchor: 'top' | 'bottom' }` for `cellHeight` changes. `newFont` accepts `charsets` and suggests vertical metrics when only `cellHeight` is given; like _File → New_ it clears the history.
 - Unknown keys in `setMetrics`, `setMeta` and `newFont` are rejected rather than ignored.
 - Changes are refused (with an error) in an inactive tab (§7.1) and during a drawing gesture.

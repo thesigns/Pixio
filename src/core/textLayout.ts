@@ -1,7 +1,7 @@
 import { type Bitmap, createBitmap } from './bitmap';
 import type { Font, Glyph } from './font';
 import { advanceWidth } from './metrics';
-import { notdefBitmap, notdefWidth } from './notdef';
+import { notdefAdvance, notdefBitmap } from './notdef';
 
 /** A glyph placed in a line of text. Missing characters use the `.notdef` box. */
 export interface PlacedGlyph {
@@ -30,10 +30,7 @@ const TAB_SPACES = 4;
 export function layoutText(font: Font, text: string): TextLayout {
   const { metrics } = font;
   const notdef = notdefBitmap(metrics);
-  const notdefAdvance =
-    metrics.mode === 'monospace'
-      ? metrics.monoAdvance
-      : notdefWidth(metrics) + metrics.letterSpacing;
+  const notdefStep = notdefAdvance(metrics);
   const lines: PlacedGlyph[][] = [];
   let minX = 0;
   let maxX = 0;
@@ -64,7 +61,7 @@ export function layoutText(font: Font, text: string): TextLayout {
               bitmap: notdef,
               leftBearing: 0,
               x,
-              advance: Math.max(0, notdefAdvance),
+              advance: notdefStep,
               line,
             };
         placed.push(item);

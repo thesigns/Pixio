@@ -195,6 +195,14 @@ export const en = {
   'issue.monoOverflow': 'Extends outside the monospace cell.',
   'cmd.font.cellHeight': 'Change cell height…',
   'validate.emptyGlyphs': 'Empty glyphs: {count}',
+  'preview.mode': 'Preview mode',
+  'preview.mode.model': 'Model',
+  'preview.mode.font': 'Font test',
+  'preview.mode.hint': 'Font test renders the exported TTF as real text in the browser',
+  'preview.fontStatus': 'TTF loaded ({size} KB)',
+  'preview.fontError': 'Font failed to load: {detail}',
+  'export.done': 'Exported {file}',
+  'export.failed': 'Export failed: {detail}',
   'common.comingSoon': 'Coming soon',
 } as const;
 

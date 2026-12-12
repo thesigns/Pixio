@@ -911,3 +911,27 @@ a {
   color: var(--accent);
   text-underline-offset: 2px;
 }
+
+.preview-font {
+  min-width: max-content;
+  color: #e9e9ec;
+  white-space: pre;
+  font-synthesis: none;
+  font-kerning: none;
+  text-rendering: optimizeSpeed;
+}
+
+.preview-font[hidden],
+.preview-canvas[hidden],
+.preview-status[hidden] {
+  display: none;
+}
+
+.preview-status {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.preview-status.is-error {
+  color: #f0a5a1;
+}

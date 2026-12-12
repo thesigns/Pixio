@@ -194,6 +194,26 @@ describe('pixio API', () => {
     ctx.store.cancel();
   });
 
+  it('exports a TTF and refuses on validation errors', async () => {
+    const bytes = await ctx.api.exportFont('ttf');
+    expect(new DataView(bytes.buffer).getUint32(0)).toBe(0x00010000);
+    await expect(ctx.api.exportFont('woff2')).rejects.toThrow(/not implemented/);
+    await expect(ctx.api.exportFont('otf' as never)).rejects.toThrow(/Unknown format/);
+    ctx.api.setMeta({ familyName: '' });
+    await expect(ctx.api.exportFont('ttf')).rejects.toThrow(/family name/);
+  });
+
+  it('tests the font through the host', async () => {
+    await expect(ctx.api.testFont('Hi')).rejects.toThrow(/not available/);
+    const host = {
+      ...ctx.host,
+      testFont: async (bytes: Uint8Array, text: string) => ({
+        ok: bytes.length > 0 && text === 'Hi',
+      }),
+    };
+    expect(await createPixioApi(host).testFont('Hi')).toEqual({ ok: true });
+  });
+
   it('reports that rendering needs a browser', async () => {
     await expect(ctx.api.renderText('Hi')).rejects.toThrow(/not available/);
   });

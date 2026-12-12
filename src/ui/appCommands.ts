@@ -1,6 +1,7 @@
 import type { App } from '../app';
 import { getLocale, setLocale } from '../i18n';
 import type { Command } from './commands';
+import { exportTtf } from './exportActions';
 import { aboutDialog, apiDialog, shortcutsDialog } from './helpDialogs';
 
 /**
@@ -33,7 +34,12 @@ export function createAppCommands(app: App): Command[] {
       global: true,
       run: () => void app.save(true),
     },
-    { id: 'file.export', label: 'cmd.file.export', shortcut: 'Ctrl+Shift+E' },
+    {
+      id: 'file.export',
+      label: 'cmd.file.export',
+      shortcut: 'Ctrl+Shift+E',
+      run: () => exportTtf(app.store.font),
+    },
 
     {
       id: 'edit.undo',

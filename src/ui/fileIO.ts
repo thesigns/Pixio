@@ -38,7 +38,8 @@ export interface SavedFile {
   handle: FileSystemFileHandle | null;
 }
 
-const pickerWindow = window as unknown as PickerWindow;
+/** Read lazily so the module can be imported outside a browser (tests). */
+const picker = (): PickerWindow => window as unknown as PickerWindow;
 
 function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
@@ -50,9 +51,10 @@ function acceptTypes(type: FileType): FilePickerAcceptType[] {
 
 /** Lets the user pick a file. Resolves to null if they cancel. */
 export async function openTextFile(type: FileType): Promise<OpenedFile | null> {
-  if (pickerWindow.showOpenFilePicker) {
+  const showOpenFilePicker = picker().showOpenFilePicker?.bind(window);
+  if (showOpenFilePicker) {
     try {
-      const [handle] = await pickerWindow.showOpenFilePicker({ types: acceptTypes(type) });
+      const [handle] = await showOpenFilePicker({ types: acceptTypes(type) });
       if (!handle) return null;
       const file = await handle.getFile();
       return { name: file.name, text: await file.text(), handle };
@@ -84,11 +86,12 @@ export async function saveTextFile(
   type: FileType,
   handle: FileSystemFileHandle | null,
 ): Promise<SavedFile | null> {
-  if (pickerWindow.showSaveFilePicker) {
+  const showSaveFilePicker = picker().showSaveFilePicker?.bind(window);
+  if (showSaveFilePicker) {
     try {
       const target =
         handle ??
-        (await pickerWindow.showSaveFilePicker({
+        (await showSaveFilePicker({
           suggestedName,
           types: acceptTypes(type),
         }));

@@ -197,5 +197,13 @@ export const pl: Messages = {
   'issue.monoOverflow': 'Wystaje poza komórkę monospace.',
   'cmd.font.cellHeight': 'Zmień wysokość komórki…',
   'validate.emptyGlyphs': 'Puste glify: {count}',
+  'preview.mode': 'Tryb podglądu',
+  'preview.mode.model': 'Model',
+  'preview.mode.font': 'Test fontu',
+  'preview.mode.hint': 'Test fontu wyświetla wyeksportowany TTF jako zwykły tekst w przeglądarce',
+  'preview.fontStatus': 'TTF wczytany ({size} KB)',
+  'preview.fontError': 'Nie udało się wczytać fontu: {detail}',
+  'export.done': 'Wyeksportowano {file}',
+  'export.failed': 'Eksport nie powiódł się: {detail}',
   'common.comingSoon': 'Wkrótce',
 };
