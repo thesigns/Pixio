@@ -194,10 +194,13 @@ describe('pixio API', () => {
     ctx.store.cancel();
   });
 
-  it('exports a TTF and refuses on validation errors', async () => {
+  it('exports TTF, WOFF and WOFF2 and refuses on validation errors', async () => {
     const bytes = await ctx.api.exportFont('ttf');
     expect(new DataView(bytes.buffer).getUint32(0)).toBe(0x00010000);
-    await expect(ctx.api.exportFont('woff2')).rejects.toThrow(/not implemented/);
+    const woff = await ctx.api.exportFont('woff');
+    expect(String.fromCharCode(...woff.subarray(0, 4))).toBe('wOFF');
+    const woff2 = await ctx.api.exportFont('woff2');
+    expect(String.fromCharCode(...woff2.subarray(0, 4))).toBe('wOF2');
     await expect(ctx.api.exportFont('otf' as never)).rejects.toThrow(/Unknown format/);
     ctx.api.setMeta({ familyName: '' });
     await expect(ctx.api.exportFont('ttf')).rejects.toThrow(/family name/);

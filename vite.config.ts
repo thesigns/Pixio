@@ -6,6 +6,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    // The lazily loaded WOFF2 encoder (WebAssembly inlined in JS) is ~930 kB on its own.
+    chunkSizeWarningLimit: 1000,
   },
   test: {
     include: ['tests/**/*.test.ts'],

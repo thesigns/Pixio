@@ -464,13 +464,16 @@ Invalid values are never stored: inputs are clamped, and anything the model stil
 
 **Export dialog:**
 
-- Checkboxes for the formats: TTF, WOFF, WOFF2.
+- _File → Export…_ (`Ctrl+Shift+E`, also from text fields).
+- Checkboxes for the formats: WOFF2, WOFF, TTF, each with its file name and a one-line hint. The choice is remembered (default WOFF2 + TTF).
 - The file name is based on the PostScript name, e.g. `PixioSans-Regular.woff2`.
-- Validation warnings are shown before writing (empty glyphs, monospace overflow, missing metadata).
+- Validation issues are listed before writing (same list as _Font → Validate_, glyph links included). Errors disable _Export_; warnings do not.
+- **Saving:** one format → a save-file picker; several → a folder picker (all files written into it). Without the File System Access API the files are downloaded. The picker is shown before building, because it needs the click's user activation.
 
-**After export, a usage hint is shown:**
+**After export, the dialog shows:**
 
-- An `@font-face` CSS snippet.
+- The written files with their sizes.
+- An `@font-face` CSS snippet (sources in WOFF2 → WOFF → TTF order, weight and style from the style name, `font-display: swap`) plus an example class with `font-size: <cellHeight>px`, a matching `line-height`, `font-synthesis: none` and `-webkit-font-smoothing: none`, with a _Copy CSS_ button.
 - A note that the font is pixel-perfect at `font-size: <cellHeight>px` and at its integer multiples.
 
 ### 8.2 Units
@@ -539,17 +542,19 @@ The writer is custom-built. `opentype.js` writes CFF-flavored OTF, not `glyf`-ba
 - Styles: `Bold` / `Italic` in the style name set `macStyle`, `fsSelection` and `usWeightClass`. Non-standard styles (anything but Regular, Bold, Italic, Bold Italic) write `Family Style` / `Regular` as names 1/2 plus typographic names 16/17.
 - OS/2: vendor `NONE`; Unicode range bits for the blocks Pixio's presets and common symbols touch; code page bits 1252, 1250, 1251, 1253 by coverage; strikeout one pixel thick through the middle of the x-height; `post` underline one pixel, one row below the baseline row.
 - The PostScript name strips diacritics (`Łódź` → `Lodz`).
-- Until the export dialog (milestone 7), _File → Export_ (`Ctrl+Shift+E`) downloads `<PostScriptName>.ttf` directly, refusing when validation reports errors.
 
 ### 8.5 WOFF (1.0)
 
 - Each table is compressed with `CompressionStream('deflate')`, which produces zlib, as WOFF requires.
 - A table is stored uncompressed if compression does not make it smaller.
+- Every table is padded to 4 bytes; `majorVersion` / `minorVersion` come from `head.fontRevision`. No metadata or private blocks.
 
 ### 8.6 WOFF2
 
 - The TTF from §8.4 is passed to the lazily loaded Google `woff2` encoder (WebAssembly).
 - This gives the standard `glyf`/`loca` transform and Brotli compression.
+- The encoder is the `wawoff2` package (MIT), ~930 kB with the WebAssembly inlined, loaded on first use as a separate chunk.
+- Its Emscripten binding exports its module only under Node, so in the browser Pixio imports the binding's source (`?raw`) and evaluates it with its own `Module` object (`new Function`), waiting for `onRuntimeInitialized`. Under Node (tests, CLI) the package is imported normally. A future Content Security Policy must therefore allow `unsafe-eval`, or the binding must be rebuilt as an ES module.
 
 ### 8.7 Export verification
 
@@ -628,7 +633,7 @@ interface PixioApi {
 
 **Implementation notes:**
 
-- `exportFont` fails when validation reports errors. `testFont(text)` builds the TTF, loads it with `FontFace` (Chrome runs OTS on it) and checks `document.fonts.check` for the text; the face is removed afterwards. Both arrived in API 1.1.0; WOFF/WOFF2 still reject until milestone 7.
+- `exportFont` fails when validation reports errors; WOFF and WOFF2 arrived in API 1.2.0. `testFont(text)` builds the TTF, loads it with `FontFace` (Chrome runs OTS on it) and checks `document.fonts.check` for the text; the face is removed afterwards. Both arrived in API 1.1.0; WOFF/WOFF2 still reject until milestone 7.
 - `getGlyph` also returns `char` and the computed `advance`. `addGlyphs(text)` accepts the same input as the _Add glyphs_ dialog. `help()` returns a short overview for console discovery. `setMetrics` takes `{ anchor: 'top' | 'bottom' }` for `cellHeight` changes. `newFont` accepts `charsets` and suggests vertical metrics when only `cellHeight` is given; like _File → New_ it clears the history.
 - Unknown keys in `setMetrics`, `setMeta` and `newFont` are rejected rather than ignored.
 - Changes are refused (with an error) in an inactive tab (§7.1) and during a drawing gesture.

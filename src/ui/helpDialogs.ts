@@ -1,6 +1,6 @@
 import { version } from '../../package.json';
 import { formatCodepoint } from '../core/font';
-import { validateFont } from '../core/validate';
+import { type Issue, validateFont } from '../core/validate';
 import { glyphLabel } from '../editor/canvas';
 import type { Editor } from '../editor/editor';
 import { type MessageKey, t } from '../i18n';
@@ -113,10 +113,15 @@ export function aboutDialog(): void {
   );
 }
 
-/** Lists validation issues; clicking a glyph issue opens that glyph. */
-export function validateDialog(editor: Editor): void {
-  const issues = validateFont(editor.store.font);
-  let close = (): void => {};
+/**
+ * A list of validation issues. Glyph issues link to their glyph (`onOpen` runs
+ * after selecting it); empty glyphs are collapsed into one line of characters.
+ */
+export function issueList(
+  editor: Editor,
+  issues: readonly Issue[],
+  onOpen: () => void,
+): HTMLElement {
   const glyphLink = (
     cp: number,
     text = `${glyphLabel(cp)} ${formatCodepoint(cp)}`,
@@ -128,7 +133,7 @@ export function validateDialog(editor: Editor): void {
     );
     link.addEventListener('click', () => {
       editor.selectGlyph(cp);
-      close();
+      onOpen();
     });
     return link;
   };
@@ -140,19 +145,15 @@ export function validateDialog(editor: Editor): void {
       ...content,
     );
 
-  // Empty glyphs are common while drawing, so they are collapsed into one line.
   const empty = issues.filter((i) => i.code === 'emptyGlyph').map((i) => i.glyph!);
   const items = issues
     .filter((i) => i.code !== 'emptyGlyph')
-    .map((issue) =>
-      issue.glyph === undefined
-        ? issueItem(issue.level, h('span', {}, t(`issue.${issue.code}` as MessageKey)))
-        : issueItem(
-            issue.level,
-            glyphLink(issue.glyph),
-            h('span', {}, t(`issue.${issue.code}` as MessageKey)),
-          ),
-    );
+    .map((issue) => {
+      const text = h('span', {}, t(`issue.${issue.code}` as MessageKey));
+      return issue.glyph === undefined
+        ? issueItem(issue.level, text)
+        : issueItem(issue.level, glyphLink(issue.glyph), text);
+    });
   if (empty.length > 0) {
     items.push(
       issueItem(
@@ -166,10 +167,13 @@ export function validateDialog(editor: Editor): void {
       ),
     );
   }
-  const list =
-    issues.length === 0
-      ? h('p', { class: 'validate-ok' }, t('validate.ok'))
-      : h('ul', { class: 'issue-list' }, ...items);
+  return h('ul', { class: 'issue-list' }, ...items);
+}
+
+/** Lists validation issues; clicking a glyph issue opens that glyph. */
+export function validateDialog(editor: Editor): void {
+  const issues = validateFont(editor.store.font);
+  let close = (): void => {};
   const errors = issues.filter((i) => i.level === 'error').length;
   const dialog = openDialog({
     title: t('cmd.font.validate'),
@@ -179,7 +183,9 @@ export function validateDialog(editor: Editor): void {
       issues.length > 0
         ? h('p', {}, t('validate.summary', { errors, warnings: issues.length - errors }))
         : null,
-      list,
+      issues.length === 0
+        ? h('p', { class: 'validate-ok' }, t('validate.ok'))
+        : issueList(editor, issues, () => close()),
     ),
     className: 'dialog-wide',
     buttons: [{ label: t('dialog.close'), value: 'close', kind: 'primary' }],

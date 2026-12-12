@@ -23,6 +23,7 @@ import { advanceWidth, suggestMetrics } from '../core/metrics';
 import type { DocumentStore } from '../core/store';
 import { type Issue, type IssueCode, validateFont } from '../core/validate';
 import type { Editor } from '../editor/editor';
+import { convertTtf } from '../export';
 import { buildTtf } from '../export/ttf';
 import {
   type GlyphJson,
@@ -32,7 +33,7 @@ import {
   glyphToJson,
 } from '../storage/projectFile';
 
-export const API_VERSION = '1.1.0';
+export const API_VERSION = '1.2.0';
 
 /** A glyph reference: a single character (`'a'`), a code (`'U+0061'`) or a codepoint number. */
 export type GlyphRef = string | number;
@@ -402,11 +403,10 @@ export function createPixioApi(host: ApiHost) {
       if (errors.length > 0) {
         fail(`Cannot export: ${errors.map((e) => ISSUE_MESSAGES[e.code]).join(' ')}`);
       }
-      if (format === 'ttf') return buildTtf(store.font);
-      if (format === 'woff' || format === 'woff2') {
-        return fail(`Export to ${format} is not implemented yet`);
+      if (format !== 'ttf' && format !== 'woff' && format !== 'woff2') {
+        fail(`Unknown format "${String(format)}": use 'ttf', 'woff' or 'woff2'`);
       }
-      return fail(`Unknown format "${String(format)}": use 'ttf', 'woff' or 'woff2'`);
+      return convertTtf(buildTtf(store.font), format);
     },
 
     /** Builds the TTF and loads it in the browser, which validates it (OTS in Chrome). */
@@ -428,6 +428,6 @@ Glyphs    listGlyphs() getGlyph(ref) setGlyph(ref, {pixels, leftBearing?, advanc
           setGlyphs({ref: input, ...}) removeGlyph(ref) addGlyphs('ł U+2190-U+2193') addCharset(id)
 Editor    selectGlyph(ref) undo() redo()
 Feedback  renderText(text, {scale, showAdvances}) renderGlyphSheet({scale, columns}) validate()
-Export    exportFont('ttf') → Uint8Array, testFont(text) → {ok, error?}
+Export    exportFont('ttf' | 'woff' | 'woff2') → Uint8Array, testFont(text) → {ok, error?}
 
 Every change is one undo step, autosaved and shown in the editor.`;

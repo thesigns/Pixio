@@ -18,7 +18,12 @@ interface PickerWindow {
   showSaveFilePicker?: (options: {
     suggestedName: string;
     types: FilePickerAcceptType[];
+    id?: string;
   }) => Promise<FileSystemFileHandle>;
+  showDirectoryPicker?: (options: {
+    id?: string;
+    mode?: 'read' | 'readwrite';
+  }) => Promise<FileSystemDirectoryHandle>;
 }
 
 export interface FileType {
@@ -116,4 +121,78 @@ export function downloadBlob(blob: Blob, fileName: string): void {
   link.download = fileName;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+// --- Binary files (export) ---------------------------------------------------------
+
+export interface BinaryFile {
+  name: string;
+  type: FileType;
+  bytes: Uint8Array;
+}
+
+/** Where exported files go: one picked file, a picked folder, or browser downloads. */
+export type SaveTarget =
+  | { kind: 'file'; handle: FileSystemFileHandle }
+  | { kind: 'directory'; handle: FileSystemDirectoryHandle }
+  | { kind: 'download' };
+
+/**
+ * Asks where to save: a file for one file, a folder for several (where the File
+ * System Access API exists), otherwise downloads. Call it straight from a click,
+ * before any slow work, because the pickers need a recent user gesture.
+ * Resolves to null if the user cancels.
+ */
+export async function pickSaveTarget(
+  files: readonly { name: string; type: FileType }[],
+): Promise<SaveTarget | null> {
+  const { showSaveFilePicker, showDirectoryPicker } = picker();
+  try {
+    if (files.length === 1 && showSaveFilePicker) {
+      const [file] = files;
+      const handle = await showSaveFilePicker.call(window, {
+        suggestedName: file!.name,
+        types: acceptTypes(file!.type),
+        id: 'pixio-export',
+      });
+      return { kind: 'file', handle };
+    }
+    if (files.length > 1 && showDirectoryPicker) {
+      const handle = await showDirectoryPicker.call(window, {
+        id: 'pixio-export',
+        mode: 'readwrite',
+      });
+      return { kind: 'directory', handle };
+    }
+  } catch (error) {
+    if (isAbort(error)) return null;
+    throw error;
+  }
+  return { kind: 'download' };
+}
+
+async function writeHandle(handle: FileSystemFileHandle, bytes: Uint8Array): Promise<void> {
+  const writable = await handle.createWritable();
+  await writable.write(bytes as BufferSource);
+  await writable.close();
+}
+
+/** Writes the files to the target. Returns the folder name for a folder target. */
+export async function saveBinaryFiles(
+  target: SaveTarget,
+  files: readonly BinaryFile[],
+): Promise<string | null> {
+  if (target.kind === 'file') {
+    await writeHandle(target.handle, files[0]!.bytes);
+    return null;
+  }
+  if (target.kind === 'directory') {
+    for (const file of files) {
+      await writeHandle(await target.handle.getFileHandle(file.name, { create: true }), file.bytes);
+    }
+    return target.handle.name;
+  }
+  for (const file of files)
+    downloadBlob(new Blob([file.bytes as BlobPart], { type: file.type.mime }), file.name);
+  return null;
 }

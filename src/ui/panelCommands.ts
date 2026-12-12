@@ -3,6 +3,7 @@ import { SPACE, removeGlyphs } from '../core/font';
 import type { Editor } from '../editor/editor';
 import type { Command } from './commands';
 import { addGlyphsDialog, cellHeightDialog, fontSettingsDialog, newProjectDialog } from './dialogs';
+import { exportDialog } from './exportDialog';
 import { applySafely } from './glyphPanel';
 import { validateDialog } from './helpDialogs';
 
@@ -14,6 +15,13 @@ export function createPanelCommands(app: App, editor: Editor): Command[] {
       label: 'cmd.file.new',
       shortcut: 'Alt+Shift+N',
       run: () => void newProjectDialog(app),
+    },
+    {
+      id: 'file.export',
+      label: 'cmd.file.export',
+      shortcut: 'Ctrl+Shift+E',
+      global: true,
+      run: () => exportDialog(editor),
     },
     { id: 'glyph.add', label: 'cmd.glyph.add', run: () => void addGlyphsDialog(editor) },
     {
