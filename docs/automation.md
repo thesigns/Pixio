@@ -43,10 +43,12 @@ Spacing: in proportional mode the advance is `leftBearing + width + advanceAdjus
 
 ### Editor
 
-| Call                | Description                                             |
-| ------------------- | ------------------------------------------------------- |
-| `selectGlyph(ref)`  | Opens a glyph in the editor.                            |
-| `undo()` / `redo()` | Returns `false` when there was nothing to undo or redo. |
+| Call                   | Description                                                                                                                            |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `selectGlyph(ref)`     | Opens a glyph in the editor.                                                                                                           |
+| `undo()` / `redo()`    | Returns `false` when there was nothing to undo or redo.                                                                                |
+| `setPreviewText(text)` | Puts text (newlines allowed) into the preview panel, as if typed, so the person sees it set in the font. Works in an inactive tab too. |
+| `getPreviewText()`     | The preview panel's current text.                                                                                                      |
 
 ### Feedback
 
@@ -87,10 +89,11 @@ const png = await pixio.renderText('Hi Hi', { scale: 6, showAdvances: true });
 2. Draw a few reference glyphs (e.g. `H`, `o`, `n`, `p`) with `setGlyphs` and check them with `renderGlyphSheet`.
 3. Draw the rest of the character set in batches, keeping stem widths, x-height and spacing consistent with the references.
 4. Inspect `renderText` output for words that stress spacing (`minimum`, `HOLIDAY`, `0123456789`) and fix glyphs or `leftBearing` / `advanceAdjust`.
-5. Run `validate()` and resolve what it reports.
-6. Call `testFont()` and, if it is `ok`, `exportFont('woff2')` (or `'ttf'`, `'woff'`).
+5. Show the result to the person with `setPreviewText('…')`: it appears in the preview panel, set in the font.
+6. Run `validate()` and resolve what it reports.
+7. Call `testFont()` and, if it is `ok`, `exportFont('woff2')` (or `'ttf'`, `'woff'`).
 
-To show an image returned by `renderText` to a human, set it as the `src` of an `<img>`; to save it, decode the base64 part of the data URL.
+To show text to a human, prefer `setPreviewText`. An image returned by `renderText` can be saved by decoding the base64 part of the data URL.
 
 ## Command-line interface
 

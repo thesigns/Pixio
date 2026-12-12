@@ -619,6 +619,8 @@ interface PixioApi {
   selectGlyph(ref: string | number): void;
   undo(): void;
   redo(): void;
+  setPreviewText(text: string): void; // the preview panel's sample text (API 1.3.0)
+  getPreviewText(): string;
 
   // Feedback
   renderText(text: string, options?: { scale?: number; showAdvances?: boolean }): Promise<string>; // PNG data URL
@@ -633,10 +635,10 @@ interface PixioApi {
 
 **Implementation notes:**
 
-- `exportFont` fails when validation reports errors; WOFF and WOFF2 arrived in API 1.2.0. `testFont(text)` builds the TTF, loads it with `FontFace` (Chrome runs OTS on it) and checks `document.fonts.check` for the text; the face is removed afterwards. Both arrived in API 1.1.0; WOFF/WOFF2 still reject until milestone 7.
+- `exportFont` fails when validation reports errors; WOFF and WOFF2 arrived in API 1.2.0. `testFont(text)` builds the TTF, loads it with `FontFace` (Chrome runs OTS on it) and checks `document.fonts.check` for the text; the face is removed afterwards. Both arrived in API 1.1.0.
 - `getGlyph` also returns `char` and the computed `advance`. `addGlyphs(text)` accepts the same input as the _Add glyphs_ dialog. `help()` returns a short overview for console discovery. `setMetrics` takes `{ anchor: 'top' | 'bottom' }` for `cellHeight` changes. `newFont` accepts `charsets` and suggests vertical metrics when only `cellHeight` is given; like _File → New_ it clears the history.
 - Unknown keys in `setMetrics`, `setMeta` and `newFont` are rejected rather than ignored.
-- Changes are refused (with an error) in an inactive tab (§7.1) and during a drawing gesture.
+- Changes are refused (with an error) in an inactive tab (§7.1) and during a drawing gesture. `setPreviewText` is not a document change: it works in any tab and is not undoable; the text is remembered like text typed into the preview.
 - `renderText` uses black on white with red `.notdef` boxes; `renderGlyphSheet` labels each cell with the character and code and shows the advance box and baseline.
 - `window.pixio` is a frozen, non-writable property.
 

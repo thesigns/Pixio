@@ -3,6 +3,7 @@ import { App } from './app';
 import { createPixioApi } from './automation/api';
 import { canvasRasterizer } from './automation/rasterizer';
 import { testFontInBrowser } from './export/fontTest';
+import { getPreviewText, setPreviewText } from './ui/preview';
 import { createEditorCommands } from './editor/commands';
 import { Editor } from './editor/editor';
 import { initLocale, onLocaleChange } from './i18n';
@@ -52,6 +53,7 @@ Object.defineProperty(window, 'pixio', {
       newProject: (font) => app.newProject(font),
       rasterizer: canvasRasterizer,
       testFont: testFontInBrowser,
+      preview: { getText: getPreviewText, setText: setPreviewText },
     }),
   ),
   enumerable: true,

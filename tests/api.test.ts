@@ -217,6 +217,20 @@ describe('pixio API', () => {
     expect(await createPixioApi(host).testFont('Hi')).toEqual({ ok: true });
   });
 
+  it('sets the preview text through the host, even in an inactive tab', () => {
+    expect(() => ctx.api.setPreviewText('Hi')).toThrow(/not available/);
+    let text = 'old';
+    const host = {
+      ...ctx.host,
+      active: false,
+      preview: { getText: () => text, setText: (value: string) => void (text = value) },
+    };
+    const api = createPixioApi(host);
+    api.setPreviewText('Zażółć\ngęślą');
+    expect(api.getPreviewText()).toBe('Zażółć\ngęślą');
+    expect(() => api.setPreviewText(42 as never)).toThrow(PixioApiError);
+  });
+
   it('reports that rendering needs a browser', async () => {
     await expect(ctx.api.renderText('Hi')).rejects.toThrow(/not available/);
   });

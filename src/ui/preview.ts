@@ -52,19 +52,36 @@ function loadSettings(): PreviewSettings {
   }
 }
 
+function saveSettings(settings: PreviewSettings): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Storage may be unavailable (private mode); the preview still works.
+  }
+}
+
+// The panel is rebuilt with the shell (language change), so outside callers
+// such as the automation API reach it through this module, not a panel instance.
+const textListeners = new Set<(text: string) => void>();
+
+/** The preview panel's sample text. */
+export function getPreviewText(): string {
+  return loadSettings().text;
+}
+
+/** Replaces the preview panel's sample text, as if typed, and remembers it. */
+export function setPreviewText(text: string): void {
+  saveSettings({ ...loadSettings(), text });
+  for (const listener of textListeners) listener(text);
+}
+
 /**
  * Live text preview rendered straight from the model. Clicking a character opens
  * its glyph; occurrences of the current glyph are highlighted.
  */
 export function createPreview(editor: Editor, disposers: (() => void)[]): HTMLElement {
   const settings = loadSettings();
-  const save = (): void => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-    } catch {
-      // Storage may be unavailable (private mode); the preview still works.
-    }
-  };
+  const save = (): void => saveSettings(settings);
 
   const text = h('textarea', {
     class: 'input preview-text',
@@ -209,6 +226,13 @@ export function createPreview(editor: Editor, disposers: (() => void)[]): HTMLEl
     save();
     schedule();
   });
+  const onExternalText = (value: string): void => {
+    settings.text = value;
+    text.value = value;
+    schedule();
+  };
+  textListeners.add(onExternalText);
+  disposers.push(() => textListeners.delete(onExternalText));
   scale.addEventListener('change', () => {
     settings.scale = Number(scale.value);
     save();

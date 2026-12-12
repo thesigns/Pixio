@@ -33,7 +33,7 @@ import {
   glyphToJson,
 } from '../storage/projectFile';
 
-export const API_VERSION = '1.2.0';
+export const API_VERSION = '1.3.0';
 
 /** A glyph reference: a single character (`'a'`), a code (`'U+0061'`) or a codepoint number. */
 export type GlyphRef = string | number;
@@ -99,6 +99,8 @@ export interface ApiHost {
   rasterizer?: Rasterizer;
   /** Loads font bytes in the browser and reports whether it accepted them. */
   testFont?: (bytes: Uint8Array, text: string) => Promise<{ ok: boolean; error?: string }>;
+  /** The preview panel's sample text. */
+  preview?: { getText(): string; setText(text: string): void };
 }
 
 export class PixioApiError extends Error {
@@ -351,6 +353,18 @@ export function createPixioApi(host: ApiHost) {
       editor.selectGlyph(codepoint);
     },
 
+    // The preview text is a view setting, not part of the document, so these
+    // work in an inactive tab too.
+    getPreviewText(): string {
+      return (host.preview ?? fail('The preview is not available in this environment.')).getText();
+    },
+
+    setPreviewText(text: string): void {
+      const preview = host.preview ?? fail('The preview is not available in this environment.');
+      if (typeof text !== 'string') fail('setPreviewText expects a string');
+      preview.setText(text);
+    },
+
     undo(): boolean {
       if (!host.isActive()) fail('This tab is not active: Pixio is being edited in another tab.');
       return store.undo() !== undefined;
@@ -419,7 +433,7 @@ Glyph refs: 'a' | 'U+0061' | 0x61. Pixels: row strings, '.' off, '#' on, cellHei
 Project   getFont() loadFont(json) newFont(opts) setMetrics(patch, {anchor}) setMeta(patch)
 Glyphs    listGlyphs() getGlyph(ref) setGlyph(ref, {pixels, leftBearing?, advanceAdjust?})
           setGlyphs({ref: input, ...}) removeGlyph(ref) addGlyphs('ł U+2190-U+2193') addCharset(id)
-Editor    selectGlyph(ref) undo() redo()
+Editor    selectGlyph(ref) undo() redo() setPreviewText(text) getPreviewText()
 Feedback  renderText(text, {scale, showAdvances}) renderGlyphSheet({scale, columns}) validate()
 Export    exportFont('ttf' | 'woff' | 'woff2') → Uint8Array, testFont(text) → {ok, error?}
 
