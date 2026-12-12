@@ -110,12 +110,21 @@ interface FontMetrics {
 ```ts
 interface Glyph {
   codepoint: number; // Unicode scalar value
-  width: number; // bitmap columns, 0..255
   leftBearing: number; // px, may be negative (e.g. "j" tucking under the previous glyph)
   advanceAdjust: number; // proportional only: extra px added to the advance (may be negative)
-  pixels: Uint8Array; // width * cellHeight, 0 = off, 1 = on, row-major
+  bitmap: Bitmap; // width (0..255) × cellHeight
+}
+
+interface Bitmap {
+  width: number;
+  height: number;
+  data: Uint8Array; // width * height, 0 = off, 1 = on, row-major
 }
 ```
+
+In the formulas below, `width` means `bitmap.width`.
+
+**Immutability:** fonts, glyphs and bitmaps are immutable values. Every edit returns a new `Font` that shares all unchanged glyphs with the previous one. This makes undo snapshots cheap and rules out accidental shared-state bugs.
 
 **Advance width:**
 
@@ -234,6 +243,10 @@ All values are editable in the _New project_ dialog and later in _Font settings_
 - Full keyboard support: arrows move between menus and items, `Enter`/`Space` activates, `Home`/`End` jump.
 - Each item shows its shortcut on the right. Toggles and the language choice show a check mark. Items that cannot run right now are shown disabled.
 - Menu items, shortcuts and the Automation API all invoke the same **commands** (one registry of id, label, shortcut, run, enabled and checked state). Behavior lives in one place.
+- A command may have extra, unlisted shortcuts (e.g. `Ctrl+Shift+Z` for Redo).
+- While typing in a text field, only commands marked _global_ (Open, Save, Save as, Export) react to shortcuts. Everything else is left to the field (e.g. `Ctrl+Z` undoes typing).
+- Shortcuts do nothing while a modal dialog is open.
+- Shift is ignored for symbol and digit keys (`+`, `#`, `,`), since keyboard layouts differ on which of them need Shift.
 
 **Shortcut rules:**
 
@@ -305,10 +318,13 @@ All values are editable in the _New project_ dialog and later in _Font settings_
 ### 5.6 Undo / redo
 
 - `Ctrl+Z`, and `Ctrl+Y` or `Ctrl+Shift+Z`.
-- One global, command-based history covers pixel edits, glyph operations, metrics, metadata and glyph add/remove.
-- One stroke (mouse down → up) is one undo step.
+- One global history covers pixel edits, glyph operations, metrics, metadata and glyph add/remove.
+- Each entry stores the font snapshot before and after the change (cheap thanks to immutability, §3.3), a short command id, and the glyph it was made in, so undo/redo can bring that glyph into view.
+- One stroke (mouse down → up) is one undo step. Multi-step changes run as a _transaction_: intermediate updates are shown live but only the final state is recorded. Cancelling a transaction restores the state before it.
 - The limit is 500 steps.
 - History is not persisted across reloads.
+
+**Unsaved changes (“dirty”):** the document is dirty when it differs from the snapshot last saved to or opened from a file. Undoing back to that snapshot makes it clean again. The top bar shows the project name with a `●` marker when dirty, and the browser tab title mirrors it.
 
 ---
 
@@ -326,9 +342,19 @@ All values are editable in the _New project_ dialog and later in _Font settings_
 
 ### 7.1 Autosave
 
-- The working project is autosaved to IndexedDB, debounced by about 500 ms after each change.
-- It is restored on load.
-- v1 keeps one working project. _New project_ asks for confirmation if there are unsaved changes, i.e. changes not saved to a file.
+- The working project is autosaved to IndexedDB, debounced by about 500 ms after each change. Mid-stroke updates are not written; the committed stroke is.
+- Pending changes are also written immediately when the tab is hidden or closed.
+- The record holds the project in `.pixio` format (so restoring uses the same parser and migrations as opening a file), the dirty flag and the file name.
+- It is restored on load, including the dirty state. A corrupt record is ignored with a console warning.
+- v1 keeps one working project. _New project_ and _Open_ ask for confirmation if there are unsaved changes, i.e. changes not saved to a file.
+- Known limitation: two Pixio tabs share the same autosave slot and overwrite each other.
+
+**Saving to a file:**
+
+- Where the File System Access API exists (Chrome, Edge), _Save_ writes back to the file that was opened or last saved, without asking. _Save as_ always asks. The file handle is kept in memory only, so after a reload the first _Save_ asks for a location again.
+- Elsewhere, _Open_ uses a file input and _Save_ downloads the file.
+- The suggested name is the current file name, or the family name plus `.pixio`.
+- A file that fails to parse is not opened. A notification explains why, e.g. invalid JSON, not a Pixio file, a newer schema version, or damaged data with the exact field.
 
 ### 7.2 Project file
 
@@ -607,6 +633,7 @@ pixio/
 ├─ public/
 ├─ src/
 │  ├─ main.ts              # bootstrap
+│  ├─ app.ts               # app controller: document store, file open/save, autosave
 │  ├─ core/
 │  │  ├─ font.ts           # Font / Glyph types, factories, invariants
 │  │  ├─ bitmap.ts         # pixel ops: get/set, resize, shift, flip, flood fill, trim

@@ -74,6 +74,23 @@ export const en = {
   'placeholder.font': 'No font loaded.',
   'placeholder.preview': 'The preview will appear here.',
 
+  'project.unsaved': 'Unsaved changes',
+
+  'dialog.cancel': 'Cancel',
+  'confirm.discard.title': 'Discard unsaved changes?',
+  'confirm.discard.message':
+    'The current project has changes that were not saved to a file. Opening another project will replace it.',
+  'confirm.discard.confirm': 'Discard and open',
+
+  'toast.saved': 'Saved {name}',
+  'toast.opened': 'Opened {name}',
+  'error.open': 'Could not open {name}.',
+  'error.save': 'Could not save the file.',
+  'error.file.invalidJson': 'The file is not valid JSON.',
+  'error.file.notPixio': 'This is not a Pixio project file.',
+  'error.file.unsupportedVersion': 'This project was made with a newer version of Pixio.',
+  'error.file.invalidData': 'The project file is damaged: {detail}',
+
   'common.comingSoon': 'Coming soon',
 } as const;
 

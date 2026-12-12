@@ -1,3 +1,4 @@
+import type { App } from '../app';
 import { t, type MessageKey } from '../i18n';
 import { APP_MENUS } from './appMenus';
 import { h } from './dom';
@@ -19,12 +20,30 @@ const TOOLS: readonly ToolDef[] = [
   { id: 'selection', label: 'tool.selection', key: 'M', icon: '⬚' },
 ];
 
-function topbar(): HTMLElement {
+/** Project name with an unsaved-changes marker; also keeps the tab title in sync. */
+function projectLabel(app: App, disposers: (() => void)[]): HTMLElement {
+  const name = h('span', { class: 'project-name' });
+  const marker = h('span', { class: 'project-dirty', title: t('project.unsaved') }, '●');
+  const label = h('div', { class: 'project' }, name, marker);
+  const update = (): void => {
+    const dirty = app.store.dirty;
+    name.textContent = app.projectName;
+    marker.hidden = !dirty;
+    document.title = `${dirty ? '● ' : ''}${app.projectName} — ${t('app.name')}`;
+  };
+  update();
+  disposers.push(app.store.subscribe((change) => change.reason !== 'preview' && update()));
+  return label;
+}
+
+function topbar(app: App, disposers: (() => void)[]): HTMLElement {
   return h(
     'header',
     { class: 'topbar' },
     h('div', { class: 'brand' }, h('span', { class: 'brand-name' }, t('app.name'))),
     createMenuBar(APP_MENUS),
+    h('div', { class: 'spacer' }),
+    projectLabel(app, disposers),
   );
 }
 
@@ -66,13 +85,17 @@ function canvasArea(): HTMLElement {
   );
 }
 
-/** Renders the static application layout into `root`, replacing its content. */
-export function renderShell(root: HTMLElement): void {
+/**
+ * Renders the application layout into `root`, replacing its content.
+ * Returns a function that detaches the shell's subscriptions.
+ */
+export function renderShell(root: HTMLElement, app: App): () => void {
+  const disposers: (() => void)[] = [];
   root.replaceChildren(
     h(
       'div',
       { class: 'app' },
-      topbar(),
+      topbar(app, disposers),
       panel('panel.glyphs', 'glyphs', 'placeholder.glyphs'),
       toolbar(),
       canvasArea(),
@@ -85,4 +108,5 @@ export function renderShell(root: HTMLElement): void {
       panel('panel.preview', 'preview', 'placeholder.preview'),
     ),
   );
+  return () => disposers.forEach((dispose) => dispose());
 }

@@ -76,5 +76,22 @@ export const pl: Messages = {
   'placeholder.font': 'Brak otwartego fontu.',
   'placeholder.preview': 'Tu pojawi się podgląd.',
 
+  'project.unsaved': 'Niezapisane zmiany',
+
+  'dialog.cancel': 'Anuluj',
+  'confirm.discard.title': 'Porzucić niezapisane zmiany?',
+  'confirm.discard.message':
+    'Bieżący projekt ma zmiany niezapisane do pliku. Otwarcie innego projektu go zastąpi.',
+  'confirm.discard.confirm': 'Porzuć i otwórz',
+
+  'toast.saved': 'Zapisano {name}',
+  'toast.opened': 'Otwarto {name}',
+  'error.open': 'Nie udało się otworzyć {name}.',
+  'error.save': 'Nie udało się zapisać pliku.',
+  'error.file.invalidJson': 'Plik nie jest poprawnym JSON-em.',
+  'error.file.notPixio': 'To nie jest plik projektu Pixio.',
+  'error.file.unsupportedVersion': 'Ten projekt powstał w nowszej wersji Pixio.',
+  'error.file.invalidData': 'Plik projektu jest uszkodzony: {detail}',
+
   'common.comingSoon': 'Wkrótce',
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../src/i18n/en';
 import { pl } from '../src/i18n/pl';
-import { resolveLocale, t } from '../src/i18n';
+import { resolveLocale, translate } from '../src/i18n';
 
 describe('resolveLocale', () => {
   it('prefers a stored valid locale', () => {
@@ -36,7 +36,19 @@ describe('dictionaries', () => {
   });
 
   it('translates by key and locale', () => {
-    expect(t('menu.file', 'en')).toBe('File');
-    expect(t('menu.file', 'pl')).toBe('Plik');
+    expect(translate('en', 'menu.file')).toBe('File');
+    expect(translate('pl', 'menu.file')).toBe('Plik');
+  });
+
+  it('interpolates parameters and keeps unknown placeholders', () => {
+    expect(translate('en', 'toast.saved', { name: 'a.pixio' })).toBe('Saved a.pixio');
+    expect(translate('en', 'toast.saved')).toBe('Saved {name}');
+  });
+
+  it('uses the same placeholders in every language', () => {
+    const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+    for (const key of Object.keys(en) as (keyof typeof en)[]) {
+      expect(placeholders(pl[key]), key).toEqual(placeholders(en[key]));
+    }
   });
 });

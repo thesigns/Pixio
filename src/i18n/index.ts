@@ -65,8 +65,20 @@ export function onLocaleChange(listener: (locale: Locale) => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function t(key: MessageKey, locale: Locale = current): string {
-  return dictionaries[locale][key];
+export type MessageParams = Readonly<Record<string, string | number>>;
+
+/** Translates `key` in `locale`, replacing `{name}` placeholders with `params`. */
+export function translate(locale: Locale, key: MessageKey, params?: MessageParams): string {
+  const message = dictionaries[locale][key];
+  if (!params) return message;
+  return message.replace(/\{(\w+)\}/g, (match, name: string) =>
+    name in params ? String(params[name]) : match,
+  );
+}
+
+/** Translates `key` in the current locale. */
+export function t(key: MessageKey, params?: MessageParams): string {
+  return translate(current, key, params);
 }
 
 export type { MessageKey };

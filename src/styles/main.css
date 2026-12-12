@@ -292,3 +292,128 @@ canvas {
   margin: 0;
   color: var(--text-dim);
 }
+
+/* Project name */
+
+.spacer {
+  flex: 1;
+}
+
+.project {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  color: var(--text-dim);
+}
+
+.project-dirty {
+  font-size: 10px;
+  color: var(--accent);
+}
+
+/* Buttons */
+
+.btn {
+  padding: 5px 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.btn:hover {
+  border-color: var(--text-dim);
+}
+
+.btn-primary {
+  color: #10221d;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.btn-danger {
+  color: #fff;
+  background: #a8433f;
+  border-color: #a8433f;
+}
+
+.btn-primary:hover,
+.btn-danger:hover {
+  filter: brightness(1.1);
+}
+
+/* Dialog */
+
+.dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 0;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 55%);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.dialog-body {
+  padding: 18px 20px 16px;
+}
+
+.dialog-title {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dialog-message {
+  margin: 0 0 18px;
+  color: var(--text-dim);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Toasts */
+
+.toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  max-width: 420px;
+  padding: 8px 12px;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+  animation: toast-in 120ms ease-out;
+}
+
+.toast-error {
+  border-left-color: #d0605b;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
