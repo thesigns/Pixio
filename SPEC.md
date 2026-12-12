@@ -143,7 +143,7 @@ In the formulas below, `width` means `bitmap.width`.
 
 **Mode switching:**
 
-- Proportional → monospace asks for `monoAdvance`. The suggested value is the most common proportional advance.
+- Proportional → monospace sets `monoAdvance` to the most common proportional advance (as one undo step); the _Cell width_ field then shows it for adjustment.
 - Glyphs keep their pixels and widths. Overflowing glyphs are flagged.
 - Monospace → proportional keeps everything. Advances become computed again.
 
@@ -170,12 +170,12 @@ Only glyphs that are in the project are exported. Empty glyphs other than whites
 | New glyph width | 5 (proportional), `monoAdvance − 1` (monospace) |
 | Space (U+0020)  | always present; width 3, no pixels              |
 
-All values are editable in the _New project_ dialog and later in _Font settings_.
+All values are editable in the _New project_ dialog (changing the cell height there re-suggests baseline, x-height and cap height: about ¼ of the height below the baseline, cap height leaving ~15% above it, x-height ≈ 72% of the cap height) and later in the _Font_ panel.
 
 **Changing `cellHeight` on an existing project:**
 
 - Rows are added or removed at the top (above the ascent) or at the bottom (below the descent), as the user chooses.
-- A preview is shown before applying.
+- The _Change cell height_ dialog (from the Font panel or Font menu) shows the resulting baseline and warns when glyphs have pixels in rows that would be removed, before applying. It is one undo step.
 
 ---
 
@@ -196,13 +196,22 @@ All values are editable in the _New project_ dialog and later in _Font settings_
 
 **Removing glyphs:**
 
-- Remove a single glyph or the current selection in the glyph grid.
+- _Glyph → Remove glyph_ (or `−` in the glyph panel header) removes the current glyph; it is undoable, so there is no confirmation. Removing several at once is a possible later addition.
 - U+0020 cannot be removed.
 
-**Grid display:**
+**Add glyphs dialog** (`+` in the glyph panel header, or _Glyph → Add glyphs…_):
 
-- Each cell shows the glyph thumbnail, the character and the codepoint (on hover).
-- A search/filter box accepts a character or a hex code.
+- A text field for characters, codes and ranges (above), plus checkboxes for the presets, each showing how many of its glyphs are missing.
+- A live count of new glyphs, or the parse error (invalid character or code, invalid range, range larger than 4096).
+- Adding is one undo step; the first new glyph (lowest codepoint) is selected.
+
+**Glyph grid** (left panel):
+
+- Header: glyph count, `+` (add) and `−` (remove current).
+- Each cell shows a crisp thumbnail (integer-scaled to ~32 px tall), the character (`␣` for space) and the codepoint on hover. Empty glyphs have a dimmed label; in monospace mode, glyphs overflowing the cell get a warning border.
+- The current glyph is highlighted and scrolled into view.
+- Search box (`Ctrl+F`): matches typed characters (a single letter case-insensitively, e.g. `a` finds `a` and `A`) or a hex code prefix with or without `U+` (e.g. `U+01`, `0142`). `Enter` opens the first match, `Escape` clears the search.
+- Thumbnails are redrawn only for glyphs that changed.
 
 ---
 
@@ -323,6 +332,18 @@ All values are editable in the _New project_ dialog and later in _Font settings_
 
 - Numeric inputs in the properties panel.
 
+### 5.4a Side panels
+
+**Glyph panel** (right, top): the character and codepoint; _Width_, _Left bearing_, _Advance adjust_ (disabled in monospace) as number inputs, each change one undo step and clamped to the limits; the resulting _Advance_; the monospace overflow warning. Below, the _Reference glyph_: its name, _Use current_ / _Clear_, a _Show_ toggle and an opacity slider.
+
+**Font panel** (right, bottom): family name, mode, letter spacing (proportional) or cell width (monospace), cell height with a _Change…_ button, baseline (rows below), x-height and cap height (clamped to the ascent; lowering the ascent clamps them too), and a _Font settings…_ button.
+
+**Font settings dialog:** all metadata fields (family, style, version, designer, copyright, license, license URL), applied together as one undo step.
+
+**New project dialog** (_File → New…_, `Alt+Shift+N`): family name, vertical metrics, mode and spacing, and which presets to include (Basic Latin checked). When the current project has unsaved changes, the dialog says so and its _Create_ button is styled as destructive; there is no separate confirmation. The new project starts clean, without a file name.
+
+Invalid values are never stored: inputs are clamped, and anything the model still rejects is reported in a notification while the field reverts.
+
 ### 5.5 Navigation
 
 - `,` / `.` go to the previous / next glyph, as with frames in Aseprite.
@@ -361,7 +382,12 @@ All values are editable in the _New project_ dialog and later in _Font settings_
 - The record holds the project in `.pixio` format (so restoring uses the same parser and migrations as opening a file), the dirty flag and the file name.
 - It is restored on load, including the dirty state. A corrupt record is ignored with a console warning.
 - v1 keeps one working project. _New project_ and _Open_ ask for confirmation if there are unsaved changes, i.e. changes not saved to a file.
-- Known limitation: two Pixio tabs share the same autosave slot and overwrite each other.
+
+**One editing tab at a time:**
+
+- Only the tab holding the `pixio-session` Web Lock edits and autosaves. A tab opened while another holds it shows a modal overlay (“Pixio is open in another tab”) with _Use this tab_; shortcuts are inactive behind it.
+- _Use this tab_ asks the active tab over a `BroadcastChannel` to flush its autosave and release the lock, then loads the latest autosave and becomes active; the other tab shows the overlay. If the active tab does not answer within 2 s (e.g. frozen), the lock is stolen.
+- Browsers without Web Locks treat every tab as active.
 
 **Saving to a file:**
 

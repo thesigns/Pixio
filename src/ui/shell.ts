@@ -5,6 +5,9 @@ import { t, type MessageKey } from '../i18n';
 import { APP_MENUS } from './appMenus';
 import { getCommand, runCommand } from './commands';
 import { h } from './dom';
+import { createFontPanel } from './fontPanel';
+import { createGlyphGrid } from './glyphGrid';
+import { createGlyphPanel } from './glyphPanel';
 import { createMenuBar } from './menubar';
 
 /** Toolbar buttons: tool command id and icon. Labels and shortcuts come from the commands. */
@@ -93,14 +96,14 @@ export function renderShell(root: HTMLElement, app: App, editor: Editor): () => 
       'div',
       { class: 'app' },
       topbar(app, disposers),
-      panel('panel.glyphs', 'glyphs', 'placeholder.glyphs'),
+      createGlyphGrid(editor, disposers),
       toolbar(editor, disposers),
       createGlyphCanvas(editor, disposers),
       h(
         'div',
         { class: 'sidebar' },
-        panel('panel.glyph', 'glyph-props', 'placeholder.properties'),
-        panel('panel.font', 'font-props', 'placeholder.font'),
+        createGlyphPanel(editor, disposers),
+        createFontPanel(editor, disposers),
       ),
       panel('panel.preview', 'preview', 'placeholder.preview'),
     ),

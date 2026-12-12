@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { bitmapFromRows } from '../src/core/bitmap';
+import { createFont, getGlyph, setGlyph } from '../src/core/font';
+import { heightChangeCrops, suggestMetrics } from '../src/ui/dialogs';
+import { matchesGlyphQuery, parseGlyphQuery } from '../src/ui/glyphGrid';
+
+describe('suggestMetrics', () => {
+  it('matches the defaults at 12 px and stays valid at any height', () => {
+    expect(suggestMetrics(12)).toEqual({ baseline: 3, xHeight: 5, capHeight: 7 });
+    for (let h = 1; h <= 128; h++) {
+      const m = suggestMetrics(h);
+      expect(
+        () => createFont({ metrics: { cellHeight: h, ...m }, codepoints: [] }),
+        `height ${h}`,
+      ).not.toThrow();
+    }
+  });
+});
+
+describe('glyph search', () => {
+  const match = (q: string, cp: number) => matchesGlyphQuery(cp, parseGlyphQuery(q));
+
+  it('matches everything for an empty query', () => {
+    expect(match('  ', 0x41)).toBe(true);
+  });
+
+  it('matches typed characters, single letters case-insensitively', () => {
+    expect(match('a', 0x41)).toBe(true);
+    expect(match('a', 0x61)).toBe(true);
+    expect(match('ąę', 0x105)).toBe(true);
+    expect(match('ąę', 0x61)).toBe(false);
+  });
+
+  it('matches hex code prefixes with or without U+', () => {
+    expect(match('U+01', 0x142)).toBe(true);
+    expect(match('0142', 0x142)).toBe(true);
+    expect(match('u+0041', 0x41)).toBe(true);
+    expect(match('U+02', 0x142)).toBe(false);
+  });
+});
+
+describe('heightChangeCrops', () => {
+  const base = createFont({
+    metrics: { cellHeight: 4, baseline: 1, xHeight: 2, capHeight: 3 },
+    codepoints: [0x41],
+  });
+  const font = setGlyph(base, {
+    ...getGlyph(base, 0x41)!,
+    bitmap: bitmapFromRows(['.....', '..#..', '.....', '#....']),
+  });
+
+  it('detects pixels in removed rows', () => {
+    expect(heightChangeCrops(font, 3, 'top')).toBe(false);
+    expect(heightChangeCrops(font, 2, 'top')).toBe(true);
+    expect(heightChangeCrops(font, 3, 'bottom')).toBe(true);
+    expect(heightChangeCrops(font, 6, 'bottom')).toBe(false);
+  });
+});

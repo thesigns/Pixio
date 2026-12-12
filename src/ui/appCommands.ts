@@ -11,7 +11,6 @@ import type { Command } from './commands';
 export function createAppCommands(app: App): Command[] {
   const { store } = app;
   return [
-    { id: 'file.new', label: 'cmd.file.new', shortcut: 'Alt+Shift+N' },
     {
       id: 'file.open',
       label: 'cmd.file.open',
@@ -51,10 +50,6 @@ export function createAppCommands(app: App): Command[] {
       isEnabled: () => store.canRedo,
     },
 
-    { id: 'glyph.add', label: 'cmd.glyph.add' },
-    { id: 'glyph.remove', label: 'cmd.glyph.remove' },
-
-    { id: 'font.settings', label: 'cmd.font.settings' },
     { id: 'font.validate', label: 'cmd.font.validate' },
 
     {

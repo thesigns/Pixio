@@ -6,6 +6,7 @@ import { createEditorCommands } from '../src/editor/commands';
 import { Editor } from '../src/editor/editor';
 import { createAppCommands } from '../src/ui/appCommands';
 import { APP_MENUS } from '../src/ui/appMenus';
+import { createPanelCommands } from '../src/ui/panelCommands';
 import { parseShortcut } from '../src/ui/shortcuts';
 
 const store = new DocumentStore(createFont());
@@ -14,7 +15,12 @@ const fakeApp = {
   open: async () => {},
   save: async () => {},
 } as unknown as App;
-const commands = [...createAppCommands(fakeApp), ...createEditorCommands(new Editor(store, null))];
+const editor = new Editor(store, null);
+const commands = [
+  ...createAppCommands(fakeApp),
+  ...createEditorCommands(editor),
+  ...createPanelCommands(fakeApp, editor),
+];
 
 describe('app menus', () => {
   const ids = new Set(commands.map((command) => command.id));

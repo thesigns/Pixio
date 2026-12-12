@@ -108,6 +108,8 @@ export interface AutosaveOptions {
   /** Debounce delay in ms after the last change. */
   delay?: number;
   getFileName: () => string | null;
+  /** When this returns false, pending changes are dropped instead of written (inactive tab). */
+  isEnabled?: () => boolean;
 }
 
 /**
@@ -146,6 +148,7 @@ export class Autosaver {
     }
     if (!this.pending) return this.chain;
     this.pending = false;
+    if (this.options.isEnabled && !this.options.isEnabled()) return this.chain;
     const record: AutosaveRecord = {
       formatVersion: 1,
       project: serializeProject(this.store.font),

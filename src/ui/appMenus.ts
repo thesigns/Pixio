@@ -24,6 +24,7 @@ export const APP_MENUS: readonly MenuDef[] = [
   {
     label: 'menu.glyph',
     items: [
+      'glyph.find',
       'glyph.prev',
       'glyph.next',
       '-',
@@ -44,7 +45,7 @@ export const APP_MENUS: readonly MenuDef[] = [
   },
   {
     label: 'menu.font',
-    items: ['font.settings', 'font.validate'],
+    items: ['font.settings', 'font.cellHeight', '-', 'font.validate'],
   },
   {
     label: 'menu.tools',
