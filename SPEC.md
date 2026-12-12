@@ -1,0 +1,657 @@
+# Pixio — Specification
+
+Pixio is a browser-based editor for 1-bit pixel fonts. It exports TrueType (TTF), WOFF and WOFF2 fonts.
+
+- **Status:** draft, awaiting approval
+- **License:** MIT, © Jakub W. Adamczyk
+- **Language of all files and code:** English
+
+---
+
+## 1. Goals and non-goals
+
+### 1.1 Goals (v1)
+
+- Design pixel fonts of any cell height (1–128 px), monospace or proportional.
+- 1-bit glyphs: every pixel is either on or off.
+- A fast, keyboard-friendly editor whose feel is inspired by Aseprite.
+- Export valid, crisp fonts as TTF, WOFF and WOFF2 that pass Chrome's OTS sanitizer.
+- Fully client-side: no backend, no accounts, and projects never leave the user's machine.
+- Public, deployable as a static site.
+
+### 1.2 Non-goals (v1), possible later
+
+- Kerning (pair adjustments, `GPOS` / `kern`).
+- Composite glyphs (e.g. `ą` = `a` + ogonek).
+- Import from PNG sprite sheets, BDF or existing TTF files.
+- Multiple styles per project (one font per project).
+- Non-square pixels.
+- Color, ligatures, vertical layout, TrueType hinting instructions, embedded bitmap strikes (`EBDT`/`EBLC`).
+- WebMCP integration (see §9.3).
+
+---
+
+## 2. Platform and tech stack
+
+| Area            | Choice                                                         |
+| --------------- | -------------------------------------------------------------- |
+| Language        | TypeScript (`strict`)                                          |
+| Build           | Vite                                                           |
+| UI              | Plain TypeScript + DOM, no framework                           |
+| Rendering       | HTML Canvas 2D                                                 |
+| Tests           | Vitest                                                         |
+| Lint / format   | ESLint + Prettier                                              |
+| Target browsers | Latest Chrome / Edge (primary); Firefox and Safari best effort |
+| Hosting         | Any static host (GitHub Pages, Netlify, Cloudflare Pages)      |
+| CLI runtime     | Node.js ≥ 20 (for the optional `pixio` CLI, §9.2)              |
+
+**Architecture rule:** `core/`, `export/` and `storage/projectFile.ts` must be DOM-free (no `window`, `document` or Canvas). This lets the same code run in the browser, in Vitest and in the Node CLI. Browser-only concerns live in `editor/`, `ui/`, `storage/autosave.ts` and `automation/`.
+
+**Runtime dependencies are kept minimal:**
+
+- A WebAssembly build of Google's `woff2` encoder (e.g. `wawoff2`) for WOFF2 export. It is loaded lazily via dynamic `import()` on first WOFF2 export. Its license is to be verified at implementation time.
+
+**Dev-only dependencies:**
+
+- `opentype.js`, used in tests only, to parse and verify exported fonts.
+
+**Browser APIs used:**
+
+- Canvas 2D
+- IndexedDB
+- `CompressionStream('deflate')` for WOFF1
+- `FontFace` for the live font test
+- File System Access API (`showSaveFilePicker` / `showOpenFilePicker`) where available, falling back to `<a download>` / `<input type="file">`
+
+---
+
+## 3. Data model
+
+### 3.1 Coordinates
+
+- The glyph bitmap is indexed `(x, y)`, where `x` is the column (0 = left) and `y` is the row (0 = top).
+- Every glyph bitmap has exactly `cellHeight` rows.
+- `baseline` is the number of pixel rows below the baseline, i.e. the descent in pixels.
+- Ascent in pixels is `cellHeight − baseline`.
+
+### 3.2 Font
+
+```ts
+interface Font {
+  schemaVersion: 1;
+  meta: FontMeta;
+  metrics: FontMetrics;
+  glyphs: Glyph[]; // sorted by codepoint, unique codepoints
+}
+
+interface FontMeta {
+  familyName: string; // e.g. "Pixio Sans"
+  styleName: string; // default "Regular"
+  version: string; // "1.000"
+  designer: string;
+  copyright: string;
+  license: string; // preset: "SIL Open Font License 1.1"
+  licenseUrl: string; // preset: "https://openfontlicense.org"
+}
+
+interface FontMetrics {
+  cellHeight: number; // 1..128 px
+  baseline: number; // 0..cellHeight-1, rows below baseline (= descent)
+  xHeight: number; // px above baseline (guide + OS/2 sxHeight)
+  capHeight: number; // px above baseline (guide + OS/2 sCapHeight)
+  mode: 'proportional' | 'monospace';
+  letterSpacing: number; // proportional: px added after each glyph (default 1)
+  monoAdvance: number; // monospace: fixed advance width in px
+}
+```
+
+### 3.3 Glyph
+
+```ts
+interface Glyph {
+  codepoint: number; // Unicode scalar value
+  width: number; // bitmap columns, 0..255
+  leftBearing: number; // px, may be negative (e.g. "j" tucking under the previous glyph)
+  advanceAdjust: number; // proportional only: extra px added to the advance (may be negative)
+  pixels: Uint8Array; // width * cellHeight, 0 = off, 1 = on, row-major
+}
+```
+
+**Advance width:**
+
+- Proportional: `advance = leftBearing + width + letterSpacing + advanceAdjust` (clamped to ≥ 0).
+- Monospace: `advance = monoAdvance` for every glyph. `advanceAdjust` is ignored.
+
+**Constraints:**
+
+- `leftBearing ≥ −128`.
+- `leftBearing + width ≤ 255`.
+- Glyphs never extend above or below the cell vertically.
+
+**Monospace warnings (no data is ever clipped automatically):**
+
+- A glyph with `leftBearing < 0` or `leftBearing + width > monoAdvance` is flagged with an overflow warning.
+
+**Mode switching:**
+
+- Proportional → monospace asks for `monoAdvance`. The suggested value is the most common proportional advance.
+- Glyphs keep their pixels and widths. Overflowing glyphs are flagged.
+- Monospace → proportional keeps everything. Advances become computed again.
+
+**Glyph states, as shown in the glyph grid:**
+
+- **missing:** the codepoint is not in the project.
+- **empty:** in the project, no pixels on.
+- **drawn:** has pixels.
+
+Only glyphs that are in the project are exported. Empty glyphs other than whitespace trigger an export warning.
+
+### 3.4 Defaults for a new project
+
+| Setting         | Default                                         |
+| --------------- | ----------------------------------------------- |
+| `cellHeight`    | 12                                              |
+| `baseline`      | 3                                               |
+| `capHeight`     | 7                                               |
+| `xHeight`       | 5                                               |
+| `mode`          | proportional                                    |
+| `letterSpacing` | 1                                               |
+| `monoAdvance`   | 6                                               |
+| Character set   | Basic Latin (U+0020–U+007E)                     |
+| New glyph width | 5 (proportional), `monoAdvance − 1` (monospace) |
+| Space (U+0020)  | always present; width 3, no pixels              |
+
+All values are editable in the _New project_ dialog and later in _Font settings_.
+
+**Changing `cellHeight` on an existing project:**
+
+- Rows are added or removed at the top (above the ascent) or at the bottom (below the descent), as the user chooses.
+- A preview is shown before applying.
+
+---
+
+## 4. Character sets
+
+**Presets that can be added in bulk:**
+
+- Basic Latin (U+0020–U+007E)
+- Latin-1 Supplement (U+00A0–U+00FF)
+- Polish: `ĄĆĘŁŃÓŚŹŻąćęłńóśźż`
+- Latin Extended-A (U+0100–U+017F)
+
+**Adding individual glyphs:**
+
+- Type the character itself, e.g. `ł`.
+- Or type a code, e.g. `U+0142`.
+- Or type a range, e.g. `U+2190-U+2193`.
+
+**Removing glyphs:**
+
+- Remove a single glyph or the current selection in the glyph grid.
+- U+0020 cannot be removed.
+
+**Grid display:**
+
+- Each cell shows the glyph thumbnail, the character and the codepoint (on hover).
+- A search/filter box accepts a character or a hex code.
+
+---
+
+## 5. Editor
+
+### 5.1 Layout
+
+```
+┌──────────┬────────────────────────────┬────────────┐
+│ Glyphs   │                            │ Glyph      │
+│ grid     │      Main canvas           │ properties │
+│          │                            │ Font       │
+│          │                            │ settings   │
+├──────────┴────────────────────────────┴────────────┤
+│ Preview                                             │
+└─────────────────────────────────────────────────────┘
+```
+
+- **Top bar:** the app name followed by a desktop-style menu bar with drop-down menus (see below).
+- **Toolbar:** tools, placed vertically next to the canvas.
+- **Theme:** dark, with a pixel-art feel and crisp 1 px UI lines. Light theme is out of scope for v1.
+
+**Menu bar:**
+
+| Menu  | Items (shortcut)                                                                                                                                                      |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File  | New… (`Alt+Shift+N`), Open… (`Ctrl+O`), Save (`Ctrl+S`), Save as… (`Ctrl+Shift+S`), Export… (`Ctrl+Shift+E`)                                                          |
+| Edit  | Undo (`Ctrl+Z`), Redo (`Ctrl+Y`), Cut, Copy, Paste, Delete, Select all (`Ctrl+A`), Deselect (`Ctrl+D`)                                                                |
+| Glyph | Previous / next glyph (`,` / `.`), Flip horizontal (`Shift+H`), Flip vertical (`Shift+V`), Invert (`Ctrl+I`), Clear, Trim width to content, Add glyphs…, Remove glyph |
+| Font  | Font settings…, Validate                                                                                                                                              |
+| Tools | Pencil, Eraser, Line, Rectangle, Filled rectangle, Fill, Selection (shortcuts as in §5.3)                                                                             |
+| View  | Zoom in / out / fit, toggles for pixel grid, guides, neighbor glyphs and reference glyph, UI language                                                                 |
+| Help  | Keyboard shortcuts, Automation API, About Pixio                                                                                                                       |
+
+**Behavior:**
+
+- Click a title to open its menu; while a menu is open, hovering another title switches to it. Clicking outside or pressing `Escape` closes it.
+- Full keyboard support: arrows move between menus and items, `Enter`/`Space` activates, `Home`/`End` jump.
+- Each item shows its shortcut on the right. Toggles and the language choice show a check mark. Items that cannot run right now are shown disabled.
+- Menu items, shortcuts and the Automation API all invoke the same **commands** (one registry of id, label, shortcut, run, enabled and checked state). Behavior lives in one place.
+
+**Shortcut rules:**
+
+- No `Ctrl+Alt` combinations: on Polish and many other keyboard layouts `Ctrl+Alt` is `AltGr` and types characters such as `ń`.
+- No browser-reserved combinations that a page cannot intercept (`Ctrl+N`, `Ctrl+T`, `Ctrl+W`, `Ctrl+Tab`). This is why New uses `Alt+Shift+N`.
+
+### 5.2 Canvas
+
+**Rendering:**
+
+- The edited glyph is drawn at an integer zoom (2×–64×).
+- A pixel grid is drawn from 6× zoom up and can be toggled with `#`.
+
+**Guides (each toggleable):**
+
+- Baseline, x-height, cap height.
+- Ascent (cell top) and descent (cell bottom).
+- Glyph origin (x = 0), bitmap right edge, advance width.
+
+**Neighbor context:**
+
+- The previous and next glyphs (in codepoint order) are drawn dimmed, to judge spacing.
+
+**Reference glyph (onion skin):**
+
+- Pick any glyph and it is drawn semi-transparent under the edited one.
+- Opacity is adjustable.
+
+**Zoom and pan:**
+
+- Mouse wheel zooms around the cursor.
+- `+` / `-` zoom in and out.
+- `Space`+drag or the middle mouse button pans.
+- `0` fits the glyph to view.
+
+### 5.3 Tools (Aseprite-style shortcuts)
+
+| Tool      | Key | Behavior                                                                                                                |
+| --------- | --- | ----------------------------------------------------------------------------------------------------------------------- |
+| Pencil    | `B` | Left = draw, right = erase. `Shift`+click draws a line from the last point.                                             |
+| Eraser    | `E` | Left = erase.                                                                                                           |
+| Line      | `L` | Left = draw, right = erase. `Shift` snaps to 0°/45°/90°.                                                                |
+| Rectangle | `U` | Outline. `Shift+U` = filled. Right button erases.                                                                       |
+| Fill      | `G` | 4-connected flood fill. Right button fills with off.                                                                    |
+| Selection | `M` | Rectangular selection; supports move, copy, cut, paste and delete. Moving with arrow keys shifts the selection by 1 px. |
+
+### 5.4 Glyph operations
+
+- Shift the whole glyph content 1 px: `Shift+Arrow` (wraps off by default).
+- Flip horizontal / vertical; clear; invert.
+- Copy / paste a whole glyph between glyphs: `Ctrl+C` / `Ctrl+V` with no selection.
+
+**Width editing:**
+
+- Numeric input, or drag the right edge handle on the canvas.
+- Add or remove a column on the left or right. Adding on the left shifts the content right.
+- Trim empty columns: auto-fit width to content and adjust `leftBearing` accordingly.
+
+**Bearing and advance:**
+
+- Numeric inputs in the properties panel.
+
+### 5.5 Navigation
+
+- `,` / `.` go to the previous / next glyph, as with frames in Aseprite.
+- Click a glyph in the grid to open it.
+- `Ctrl+F` focuses the glyph search.
+
+### 5.6 Undo / redo
+
+- `Ctrl+Z`, and `Ctrl+Y` or `Ctrl+Shift+Z`.
+- One global, command-based history covers pixel edits, glyph operations, metrics, metadata and glyph add/remove.
+- One stroke (mouse down → up) is one undo step.
+- The limit is 500 steps.
+- History is not persisted across reloads.
+
+---
+
+## 6. Preview
+
+- A text input whose default is `The quick brown fox jumps over the lazy dog. Zażółć gęślą jaźń 0123456789`. Multiline is supported.
+- Scales: 1×, 2×, 3×, 4×, 8×.
+- **Model render (default):** drawn on a canvas directly from the model, and updated on every edit. Missing characters render as the `.notdef` box.
+- **Font test:** builds the TTF in memory, loads it via `FontFace` and renders the text as real HTML/CSS text. This shows exactly what users of the exported font will see. It is refreshed on demand, or automatically with a debounce.
+- Optional: show the advance boxes.
+
+---
+
+## 7. Persistence
+
+### 7.1 Autosave
+
+- The working project is autosaved to IndexedDB, debounced by about 500 ms after each change.
+- It is restored on load.
+- v1 keeps one working project. _New project_ asks for confirmation if there are unsaved changes, i.e. changes not saved to a file.
+
+### 7.2 Project file
+
+- Extension: `.pixio` (UTF-8 JSON).
+- `pixels` are stored as an array of row strings using `.` for off and `#` for on. This keeps files human-readable and diff-friendly.
+
+```json
+{
+  "format": "pixio",
+  "schemaVersion": 1,
+  "meta": {
+    "familyName": "Pixio Sans",
+    "styleName": "Regular",
+    "version": "1.000",
+    "designer": "",
+    "copyright": "",
+    "license": "SIL Open Font License 1.1",
+    "licenseUrl": "https://openfontlicense.org"
+  },
+  "metrics": {
+    "cellHeight": 12,
+    "baseline": 3,
+    "xHeight": 5,
+    "capHeight": 7,
+    "mode": "proportional",
+    "letterSpacing": 1,
+    "monoAdvance": 6
+  },
+  "glyphs": [
+    {
+      "codepoint": 65,
+      "width": 5,
+      "leftBearing": 0,
+      "advanceAdjust": 0,
+      "pixels": [
+        ".....",
+        ".....",
+        ".###.",
+        "#...#",
+        "#...#",
+        "#####",
+        "#...#",
+        "#...#",
+        "#...#",
+        ".....",
+        ".....",
+        "....."
+      ]
+    }
+  ]
+}
+```
+
+- `schemaVersion` enables future migrations.
+- Invalid files are rejected with a clear error message.
+
+---
+
+## 8. Export
+
+### 8.1 General
+
+**Export dialog:**
+
+- Checkboxes for the formats: TTF, WOFF, WOFF2.
+- The file name is based on the PostScript name, e.g. `PixioSans-Regular.woff2`.
+- Validation warnings are shown before writing (empty glyphs, monospace overflow, missing metadata).
+
+**After export, a usage hint is shown:**
+
+- An `@font-face` CSS snippet.
+- A note that the font is pixel-perfect at `font-size: <cellHeight>px` and at its integer multiples.
+
+### 8.2 Units
+
+- `unitsPerPixel = 128` (fixed).
+- `unitsPerEm = cellHeight × 128`, i.e. 128–16384, within the valid range.
+
+This makes `1em = cellHeight px`, which is what makes the font crisp at integer sizes.
+
+**Pixel `(x, y)` of a glyph covers, in font units (y up, origin at the baseline):**
+
+- `xMin = (leftBearing + x) × 128`, `xMax = xMin + 128`
+- `yMin = (cellHeight − baseline − 1 − y) × 128`, `yMax = yMin + 128`
+
+The maximum coordinate is `255 × 128 = 32640`, which fits in int16.
+
+### 8.3 Bitmap → outline
+
+**Algorithm:**
+
+1. For every on-pixel, emit its 4 boundary edges oriented so that the filled area is on the right, which gives clockwise outer contours as TrueType expects.
+2. Cancel edge pairs that are shared by two on-pixels (opposite directions).
+3. Link the remaining edges into closed loops.
+   - At ambiguous vertices (two diagonal pixels touching at a corner), always take the right turn. Diagonally touching pixels then become separate contours that share a point. Rendering is unaffected, and there is no self-intersection.
+4. Merge collinear points, so that only corner points remain.
+5. Holes come out naturally as counter-clockwise inner contours.
+
+**Result:** non-overlapping contours of on-curve points only, with straight segments. No overlapping squares, so there are no anti-aliasing seams, and the files are small.
+
+**Verification (unit tests):** rasterizing the produced contours (even-odd and non-zero) must reproduce the source bitmap exactly. This is checked on hand-made cases (holes, checkerboards, single pixels, full cells) and on randomized bitmaps.
+
+### 8.4 TTF writer (custom)
+
+The writer is custom-built. `opentype.js` writes CFF-flavored OTF, not `glyf`-based TrueType.
+
+**Glyph order:**
+
+- 0: `.notdef`, auto-generated as a hollow rectangle from the baseline to the cap height, `max(1, round(cellHeight/2))` px wide.
+- Then all project glyphs sorted by codepoint.
+
+**Tables:**
+
+| Table           | Notes                                                                                                                                                                                                                                                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `head`          | `unitsPerEm`; `indexToLocFormat = 1` (long); font bounding box; created/modified timestamps; `fontRevision` from `version`; `lowestRecPPEM = cellHeight`; `checkSumAdjustment`.                                                                                                                                            |
+| `hhea`          | `ascender = (cellHeight − baseline) × 128`, `descender = −baseline × 128`, `lineGap = 0`; `advanceWidthMax`, `minLeftSideBearing`, etc. computed.                                                                                                                                                                          |
+| `maxp`          | Version 1.0; `maxPoints`, `maxContours`, …; `maxZones = 1`; zero instruction-related values.                                                                                                                                                                                                                               |
+| `OS/2`          | Version 4. Typo ascender/descender equal to the `hhea` values; `sTypoLineGap = 0`; `usWinAscent` / `usWinDescent` covering the cell; `fsSelection` with `USE_TYPO_METRICS` and `REGULAR`; `sxHeight`, `sCapHeight`; `xAvgCharWidth`; Unicode range bits; `fsType = 0` (installable). For monospace: PANOSE proportion = 9. |
+| `hmtx`          | Advance width and `lsb = xMin` per glyph.                                                                                                                                                                                                                                                                                  |
+| `cmap`          | Format 4 for BMP codepoints, (0,3) and (3,1). Plus format 12, (0,4) and (3,10), if any codepoint > U+FFFF. U+00A0 maps to the space glyph if not defined separately.                                                                                                                                                       |
+| `loca` / `glyf` | Simple glyphs, on-curve points only, no instructions. Empty glyphs have zero-length entries.                                                                                                                                                                                                                               |
+| `name`          | Windows platform (3,1,0x409), UTF-16BE. IDs: 0 copyright, 1 family, 2 subfamily, 3 unique ID, 4 full name, 5 `Version x.yyy`, 6 PostScript name (sanitized to `[A-Za-z0-9-]`, max 63 chars), 9 designer, 13 license, 14 license URL.                                                                                       |
+| `post`          | Format 3 (no glyph names); `isFixedPitch = 1` in monospace mode.                                                                                                                                                                                                                                                           |
+
+**File structure:**
+
+- Tables sorted by tag, 4-byte aligned, with correct checksums.
+- `checkSumAdjustment` is computed over the whole file.
+
+### 8.5 WOFF (1.0)
+
+- Each table is compressed with `CompressionStream('deflate')`, which produces zlib, as WOFF requires.
+- A table is stored uncompressed if compression does not make it smaller.
+
+### 8.6 WOFF2
+
+- The TTF from §8.4 is passed to the lazily loaded Google `woff2` encoder (WebAssembly).
+- This gives the standard `glyf`/`loca` transform and Brotli compression.
+
+### 8.7 Export verification
+
+**Unit tests:**
+
+- Parse the exported TTF with `opentype.js`.
+- Assert that metrics, `cmap`, advances and contours match the model.
+
+**Browser check:**
+
+- The _Font test_ preview (§6) loads the font through Chrome's OTS sanitizer. Load failures are reported in the UI.
+
+**Optional local / CI check:**
+
+- `ots-sanitize` and/or fontTools `ttx`, when available on the machine. Not required to build.
+
+---
+
+## 9. Automation
+
+Pixio is designed so that scripts and AI agents (e.g. Claude Code with browser tools) can design fonts programmatically. The `.pixio` row-string format (§7.2) is already agent-friendly. The interfaces below add a feedback loop (draw → render → inspect → refine) and headless builds.
+
+### 9.1 Automation API (`window.pixio`)
+
+The page exposes a documented, versioned API object on `window.pixio`.
+
+**Design rules:**
+
+- Every mutating call goes through the same command layer as the UI. Changes made through the API are undoable, autosaved and immediately visible in the editor.
+- Glyphs are addressed by a character (`'a'`) or a codepoint (`0x61`).
+- Pixel data is exchanged as row strings (`'.'` = off, `'#'` = on), the same as in the project file.
+- Calls validate their input and throw descriptive errors. Calls never partially apply: a multi-glyph call is one undo step, applied completely or not at all.
+- `pixio.apiVersion` follows semver. Breaking changes bump the major version.
+
+```ts
+interface PixioApi {
+  apiVersion: string; // "1.0.0"
+
+  // Project
+  getFont(): PixioFileJson; // full project, same shape as .pixio
+  loadFont(json: PixioFileJson): void; // replace the project (one undo step)
+  newFont(options?: Partial<FontMetrics & FontMeta>): void;
+  setMetrics(patch: Partial<FontMetrics>): void;
+  setMeta(patch: Partial<FontMeta>): void;
+
+  // Glyphs
+  listGlyphs(): { char: string; codepoint: number; width: number; state: 'empty' | 'drawn' }[];
+  getGlyph(ref: string | number): GlyphJson | null;
+  setGlyph(
+    ref: string | number,
+    glyph: {
+      pixels: string[]; // cellHeight rows, all of equal length = width
+      leftBearing?: number;
+      advanceAdjust?: number;
+    },
+  ): void; // creates the glyph if missing
+  setGlyphs(glyphs: Record<string, GlyphInput>): void; // batch, one undo step
+  removeGlyph(ref: string | number): void;
+  addCharset(preset: 'basic-latin' | 'latin-1' | 'polish' | 'latin-ext-a'): void;
+
+  // Editor
+  selectGlyph(ref: string | number): void;
+  undo(): void;
+  redo(): void;
+
+  // Feedback
+  renderText(text: string, options?: { scale?: number; showAdvances?: boolean }): Promise<string>; // PNG data URL
+  renderGlyphSheet(options?: { scale?: number; columns?: number }): Promise<string>; // PNG data URL of all glyphs
+  validate(): { level: 'error' | 'warning'; code: string; message: string; glyph?: string }[];
+
+  // Export
+  exportFont(format: 'ttf' | 'woff' | 'woff2'): Promise<Uint8Array>;
+  testFont(text: string): Promise<{ ok: boolean; error?: string }>; // load the built TTF via FontFace (OTS check)
+}
+```
+
+**Documentation:** `docs/automation.md` contains the API reference and an example agent workflow.
+
+**Example workflow:**
+
+1. Draw reference glyphs.
+2. Batch-draw the rest of the character set with `setGlyphs`.
+3. Call `renderText` / `renderGlyphSheet` and inspect the images.
+4. Fix inconsistencies.
+5. Call `validate`, then `exportFont`.
+
+**Exposure:** the API is always available. It adds no network surface, because it only acts on the local page.
+
+### 9.2 Command-line interface (`pixio` CLI)
+
+A Node.js CLI reuses the DOM-free `core/`, `export/` and `storage/projectFile.ts` modules.
+
+```
+pixio build <file.pixio> [--ttf] [--woff] [--woff2] [--out <dir>]
+pixio validate <file.pixio>          # prints warnings/errors, exit code 1 on errors
+pixio info <file.pixio>              # metrics, glyph count, coverage
+```
+
+**Behavior:**
+
+- Defaults: all three formats, output next to the input file.
+- WOFF uses Node's `CompressionStream`. WOFF2 uses the same WASM encoder as the browser.
+
+**Packaging and use:**
+
+- Bundled to `dist-cli/pixio.mjs` (built with Vite in library mode, or esbuild).
+- Exposed through the `bin` field in `package.json`, so `npx pixio` works.
+- Allows agents and CI to build fonts from `.pixio` files without a browser.
+
+### 9.3 WebMCP (future)
+
+WebMCP is an experimental browser proposal that lets a page register tools directly for AI agents (e.g. `navigator.modelContext`). Once it stabilizes in Chrome, the §9.1 API can be registered as WebMCP tools with little extra work, since the API is already shaped as discrete, validated, JSON-in/JSON-out commands.
+
+Not part of v1. This section is tracked only to keep the API design compatible with it.
+
+---
+
+## 10. Internationalization
+
+- UI languages: English (default) and Polish.
+- The initial language comes from `navigator.language`. It can be switched in the top bar and the choice is persisted in `localStorage`.
+- Strings live in typed dictionaries (`en.ts`, `pl.ts`). A missing key is a TypeScript error.
+
+---
+
+## 11. Project structure
+
+```
+pixio/
+├─ index.html
+├─ package.json
+├─ tsconfig.json
+├─ vite.config.ts
+├─ LICENSE                 # MIT, Jakub W. Adamczyk
+├─ README.md
+├─ SPEC.md
+├─ public/
+├─ src/
+│  ├─ main.ts              # bootstrap
+│  ├─ core/
+│  │  ├─ font.ts           # Font / Glyph types, factories, invariants
+│  │  ├─ bitmap.ts         # pixel ops: get/set, resize, shift, flip, flood fill, trim
+│  │  ├─ metrics.ts        # advance / bounds computations
+│  │  ├─ charsets.ts       # presets, codepoint parsing
+│  │  ├─ history.ts        # command-based undo/redo
+│  │  └─ store.ts          # app state + change events
+│  ├─ editor/
+│  │  ├─ canvas.ts         # main canvas renderer (glyph, grid, guides, onion)
+│  │  ├─ viewport.ts       # zoom / pan
+│  │  ├─ input.ts          # pointer + keyboard routing, shortcuts
+│  │  └─ tools/            # pencil, eraser, line, rect, fill, select
+│  ├─ ui/                  # DOM panels: topbar, toolbar, glyph grid, properties, preview, dialogs
+│  ├─ export/
+│  │  ├─ outline.ts        # bitmap → contours
+│  │  ├─ binary.ts         # big-endian byte writer helpers
+│  │  ├─ ttf.ts            # TTF writer
+│  │  ├─ woff.ts           # WOFF 1.0
+│  │  └─ woff2.ts          # lazy WASM WOFF2
+│  ├─ storage/
+│  │  ├─ autosave.ts       # IndexedDB
+│  │  └─ projectFile.ts    # .pixio serialize / parse / migrate
+│  ├─ automation/
+│  │  └─ api.ts            # window.pixio (browser)
+│  ├─ i18n/                # en.ts, pl.ts, index.ts
+│  └─ styles/
+├─ cli/
+│  └─ pixio.ts             # Node CLI entry (build / validate / info)
+├─ docs/
+│  └─ automation.md        # API + CLI reference, agent workflow example
+└─ tests/                  # Vitest: bitmap, outline, ttf, projectFile, history, api, cli
+```
+
+---
+
+## 12. Milestones
+
+1. **Scaffold:** Vite + TS + Vitest + ESLint/Prettier, LICENSE, README, empty app shell.
+2. **Core:** data model, bitmap ops, history, project file format, autosave, with tests.
+3. **Canvas editor:** viewport, rendering, guides, all tools, shortcuts.
+4. **Panels:** glyph grid, character sets, glyph properties, font settings, New project dialog, onion skin.
+5. **Preview + Automation API:** model render; `window.pixio` (project, glyph, editor and feedback calls), with tests; `docs/automation.md`.
+6. **TTF export:** outline tracer and TTF writer, with tests. Adds the _Font test_ preview and the API calls `exportFont('ttf')` / `testFont`.
+7. **WOFF / WOFF2 export:** export dialog, warnings, CSS snippet.
+8. **i18n + polish:** Polish translation, empty states, error handling, deploy config.
+9. **CLI:** `pixio build | validate | info`, with tests and docs.
+
+Each milestone ends in a working, runnable state.

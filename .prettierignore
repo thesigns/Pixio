@@ -1,0 +1,4 @@
+dist/
+dist-cli/
+coverage/
+package-lock.json
