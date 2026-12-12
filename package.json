@@ -4,6 +4,14 @@
   "description": "Browser-based editor for 1-bit pixel fonts with TTF, WOFF and WOFF2 export.",
   "license": "MIT",
   "author": "Jakub W. Adamczyk",
+  "homepage": "https://github.com/thesigns/Pixio#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thesigns/Pixio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/thesigns/Pixio/issues"
+  },
   "private": true,
   "type": "module",
   "engines": {

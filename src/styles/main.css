@@ -906,3 +906,8 @@ kbd {
   flex-wrap: wrap;
   gap: 2px 8px;
 }
+
+a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}

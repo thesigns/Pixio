@@ -7,6 +7,12 @@ import { type MessageKey, t } from '../i18n';
 import { APP_MENUS } from './appMenus';
 import { type Command, allCommands } from './commands';
 import { h } from './dom';
+
+export const REPO_URL = 'https://github.com/thesigns/Pixio';
+const API_DOCS_URL = `${REPO_URL}/blob/main/docs/automation.md`;
+
+const link = (href: string, text: string): HTMLElement =>
+  h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
 import { openDialog } from './dialog';
 
 function infoDialog(title: string, body: HTMLElement, className = ''): void {
@@ -83,7 +89,7 @@ export function apiDialog(): void {
         { class: 'code' },
         "pixio.help()\npixio.setGlyph('A', { pixels: [/* rows of . and # */] })\nawait pixio.renderText('Hello')",
       ),
-      h('p', {}, t('help.api.docs'), ' ', h('code', {}, 'docs/automation.md')),
+      h('p', {}, t('help.api.docs'), ' ', link(API_DOCS_URL, 'docs/automation.md')),
     ),
     'dialog-wide',
   );
@@ -96,7 +102,13 @@ export function aboutDialog(): void {
       'div',
       { class: 'help-body' },
       h('p', {}, h('strong', {}, `Pixio ${version}`), ' — ', t('app.tagline')),
-      h('p', {}, '© 2026 Jakub W. Adamczyk · ', t('help.license')),
+      h(
+        'p',
+        {},
+        '© 2026 Jakub W. Adamczyk · ',
+        link(`${REPO_URL}/blob/main/LICENSE`, t('help.license')),
+      ),
+      h('p', {}, link(REPO_URL, 'github.com/thesigns/Pixio')),
     ),
   );
 }
