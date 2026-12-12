@@ -684,23 +684,31 @@ pixio/
 ├─ README.md
 ├─ SPEC.md
 ├─ public/
+├─ AGENTS.md               # guidance for AI coding agents
 ├─ src/
 │  ├─ main.ts              # bootstrap
-│  ├─ app.ts               # app controller: document store, file open/save, autosave
-│  ├─ core/
-│  │  ├─ font.ts           # Font / Glyph types, factories, invariants
+│  ├─ app.ts               # app controller: document store, tab lock, autosave, file open/save
+│  ├─ core/                # DOM-free model and logic
+│  │  ├─ font.ts           # Font / Glyph types, limits, defaults, immutable updates, invariants
 │  │  ├─ bitmap.ts         # pixel ops: get/set, resize, shift, flip, flood fill, trim
-│  │  ├─ metrics.ts        # advance / bounds computations
+│  │  ├─ glyphOps.ts       # glyph-level edits (columns, trim)
+│  │  ├─ metrics.ts        # advances, mono overflow, suggested metrics
 │  │  ├─ charsets.ts       # presets, codepoint parsing
-│  │  ├─ history.ts        # command-based undo/redo
-│  │  └─ store.ts          # app state + change events
+│  │  ├─ history.ts        # snapshot undo/redo
+│  │  ├─ store.ts          # document store: apply, transactions, dirty state, change events
+│  │  ├─ textLayout.ts     # text layout for the preview and rendering
+│  │  ├─ notdef.ts         # .notdef box
+│  │  └─ validate.ts       # export issues
 │  ├─ editor/
-│  │  ├─ canvas.ts         # main canvas renderer (glyph, grid, guides, onion)
+│  │  ├─ editor.ts         # editor state: current glyph, tool, view options, selection
+│  │  ├─ canvas.ts         # canvas element, pointer and wheel input
+│  │  ├─ render.ts         # drawing: glyph, grid, guides, neighbors, onion skin, selection
 │  │  ├─ viewport.ts       # zoom / pan
-│  │  ├─ input.ts          # pointer + keyboard routing, shortcuts
-│  │  └─ tools/            # pencil, eraser, line, rect, fill, select
-│  ├─ ui/                  # DOM panels: topbar, toolbar, glyph grid, properties, preview, dialogs
-│  ├─ export/
+│  │  ├─ tools.ts          # pencil, eraser, line, rectangles, fill, selection
+│  │  ├─ selection.ts      # floating selection, clipboard
+│  │  └─ commands.ts       # editor commands (edit, glyph, tools, view)
+│  ├─ ui/                  # DOM: shell, menubar, command registry, shortcuts, panels, preview, dialogs
+│  ├─ export/              # (milestone 6–7)
 │  │  ├─ outline.ts        # bitmap → contours
 │  │  ├─ binary.ts         # big-endian byte writer helpers
 │  │  ├─ ttf.ts            # TTF writer
@@ -708,9 +716,11 @@ pixio/
 │  │  └─ woff2.ts          # lazy WASM WOFF2
 │  ├─ storage/
 │  │  ├─ autosave.ts       # IndexedDB
-│  │  └─ projectFile.ts    # .pixio serialize / parse / migrate
+│  │  ├─ projectFile.ts    # .pixio serialize / parse / migrate
+│  │  └─ tabLock.ts        # one editing tab (Web Locks + BroadcastChannel)
 │  ├─ automation/
-│  │  └─ api.ts            # window.pixio (browser)
+│  │  ├─ api.ts            # window.pixio (DOM-free)
+│  │  └─ rasterizer.ts     # PNG rendering for the API (canvas)
 │  ├─ i18n/                # en.ts, pl.ts, index.ts
 │  └─ styles/
 ├─ cli/
