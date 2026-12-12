@@ -27,6 +27,13 @@ describe('dictionaries', () => {
     expect(Object.keys(pl).sort()).toEqual(Object.keys(en).sort());
   });
 
+  it('uses the same {parameters} in both languages', () => {
+    const params = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+    for (const key of Object.keys(en) as (keyof typeof en)[]) {
+      expect(params(pl[key]), key).toEqual(params(en[key]));
+    }
+  });
+
   it('has no empty strings', () => {
     for (const dict of [en, pl]) {
       for (const [key, value] of Object.entries(dict)) {

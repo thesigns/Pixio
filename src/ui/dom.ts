@@ -21,3 +21,14 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   }
   return el;
 }
+
+/**
+ * Splits a translated string on `{name}` placeholders and puts nodes in their
+ * place (e.g. `<kbd>` elements), keeping the surrounding text.
+ */
+export function withNodes(text: string, nodes: Record<string, Node>): (Node | string)[] {
+  return text.split(/(\{\w+\})/).map((part) => {
+    const match = /^\{(\w+)\}$/.exec(part);
+    return match && nodes[match[1]!] ? nodes[match[1]!]! : part;
+  });
+}

@@ -8,6 +8,7 @@ import { Editor } from './editor/editor';
 import { initLocale, onLocaleChange } from './i18n';
 import { createAppCommands } from './ui/appCommands';
 import { registerCommands } from './ui/commands';
+import { installErrorHandlers, renderStartupError } from './ui/errors';
 import { createPanelCommands } from './ui/panelCommands';
 import { renderShell } from './ui/shell';
 import { installShortcuts } from './ui/shortcuts';
@@ -17,7 +18,15 @@ const root = document.querySelector<HTMLElement>('#app');
 if (!root) throw new Error('Pixio: #app root element not found');
 
 initLocale();
-const app = await App.start();
+installErrorHandlers();
+
+let app: App;
+try {
+  app = await App.start();
+} catch (error) {
+  renderStartupError(root, error);
+  throw error;
+}
 const editor = new Editor(app.store);
 registerCommands([
   ...createAppCommands(app),

@@ -81,13 +81,16 @@ export async function clearAutosave(): Promise<void> {
 }
 
 /** Restores the autosaved session, or null if there is none or it cannot be read. */
-export async function readAutosave(): Promise<RestoredSession | null> {
+export async function readAutosave(
+  onIssue?: (issue: 'unavailable' | 'corrupt', error: unknown) => void,
+): Promise<RestoredSession | null> {
   let record: AutosaveRecord | undefined;
   try {
     record = (await withStore('readonly', (store) => store.get(RECORD_KEY))) as
       AutosaveRecord | undefined;
   } catch (error) {
     console.warn('Pixio: autosave unavailable', error);
+    onIssue?.('unavailable', error);
     return null;
   }
   if (!record || typeof record.project !== 'string') return null;
@@ -100,6 +103,7 @@ export async function readAutosave(): Promise<RestoredSession | null> {
     };
   } catch (error) {
     console.warn('Pixio: autosaved project is corrupt and was ignored', error);
+    onIssue?.('corrupt', error);
     return null;
   }
 }
@@ -110,6 +114,8 @@ export interface AutosaveOptions {
   getFileName: () => string | null;
   /** When this returns false, pending changes are dropped instead of written (inactive tab). */
   isEnabled?: () => boolean;
+  /** Called when a write fails, and again with null once a later write succeeds. */
+  onStatus?: (error: unknown) => void;
 }
 
 /**
@@ -158,8 +164,24 @@ export class Autosaver {
     };
     this.chain = this.chain
       .then(() => writeAutosave(record))
-      .catch((error: unknown) => console.warn('Pixio: autosave failed', error));
+      .then(
+        () => this.reportStatus(null),
+        (error: unknown) => {
+          console.warn('Pixio: autosave failed', error);
+          this.reportStatus(error);
+        },
+      );
     return this.chain;
+  }
+
+  private failing = false;
+
+  /** Reports a failure once, and the recovery once. */
+  private reportStatus(error: unknown): void {
+    const failing = error !== null;
+    if (failing === this.failing) return;
+    this.failing = failing;
+    this.options.onStatus?.(error);
   }
 
   stop(): void {

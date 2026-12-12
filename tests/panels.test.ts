@@ -57,3 +57,17 @@ describe('heightChangeCrops', () => {
     expect(heightChangeCrops(font, 6, 'bottom')).toBe(false);
   });
 });
+
+describe('withNodes', () => {
+  it('replaces placeholders with nodes and keeps the text', async () => {
+    const { withNodes } = await import('../src/ui/dom');
+    const node = { kind: 'kbd' } as unknown as Node;
+    expect(withNodes('Press {key} now, {missing} stays', { key: node })).toEqual([
+      'Press ',
+      node,
+      ' now, ',
+      '{missing}',
+      ' stays',
+    ]);
+  });
+});

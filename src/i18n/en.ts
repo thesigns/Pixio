@@ -221,6 +221,23 @@ export const en = {
   'export.copyFailed': 'Could not copy to the clipboard',
   'export.pixelPerfect':
     'The font is pixel-perfect at font-size: {size}px and at its integer multiples ({double}px, …). Other sizes look blurry.',
+  'error.unexpected': 'Something went wrong: {detail}',
+  'error.reload': 'Reload',
+  'error.startTitle': 'Pixio could not start',
+  'error.startMessage':
+    'Reloading the page usually helps. If it keeps happening, please report the message below.',
+  'autosave.unavailable':
+    'Browser storage is unavailable, so changes are not autosaved. Save your work to a file.',
+  'autosave.corrupt': 'The autosaved project could not be read and was skipped.',
+  'autosave.failed':
+    'Autosave failed: changes are not being kept in the browser. Save your work to a file.',
+  'autosave.recovered': 'Autosave works again.',
+  'hint.title': 'Start drawing',
+  'hint.draw':
+    'Pencil {pencil} · Eraser {eraser} (or the right mouse button) · Line {line} · Fill {fill}',
+  'hint.navigate': 'Next / previous glyph: {next} and {prev}, or pick one on the left',
+  'hint.help': '{key} lists all shortcuts',
+  'preview.empty': 'Type some text to preview it.',
   'common.comingSoon': 'Coming soon',
 } as const;
 

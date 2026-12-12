@@ -45,7 +45,16 @@ export class App {
   static async start(): Promise<App> {
     const lock = new TabLock();
     await lock.tryAcquire();
-    const restored = await readAutosave();
+    const restored = await readAutosave((issue) =>
+      // Shown after the UI is up, so the toast has a page to live on.
+      setTimeout(() =>
+        showToast(
+          t(issue === 'corrupt' ? 'autosave.corrupt' : 'autosave.unavailable'),
+          'error',
+          8000,
+        ),
+      ),
+    );
     return new App(
       lock,
       restored?.font ?? createFont(),
@@ -65,6 +74,10 @@ export class App {
     this.autosaver = new Autosaver(this.store, {
       getFileName: () => this.fileName,
       isEnabled: () => lock.state === 'active',
+      onStatus: (error) =>
+        error === null
+          ? showToast(t('autosave.recovered'))
+          : showToast(t('autosave.failed'), 'error', 8000),
     });
     lock.setHooks({
       beforeRelease: () => this.autosaver.flush(),

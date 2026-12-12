@@ -223,5 +223,22 @@ export const pl: Messages = {
   'export.copyFailed': 'Nie udało się skopiować do schowka',
   'export.pixelPerfect':
     'Font jest idealnie ostry przy font-size: {size}px i jego całkowitych wielokrotnościach ({double}px, …). Inne rozmiary będą rozmyte.',
+  'error.unexpected': 'Coś poszło nie tak: {detail}',
+  'error.reload': 'Odśwież',
+  'error.startTitle': 'Nie udało się uruchomić Pixio',
+  'error.startMessage':
+    'Zwykle pomaga odświeżenie strony. Jeśli problem się powtarza, zgłoś poniższy komunikat.',
+  'autosave.unavailable':
+    'Pamięć przeglądarki jest niedostępna, więc zmiany nie są zapisywane automatycznie. Zapisz pracę do pliku.',
+  'autosave.corrupt': 'Nie udało się odczytać autozapisu, więc został pominięty.',
+  'autosave.failed':
+    'Autozapis nie działa: zmiany nie są przechowywane w przeglądarce. Zapisz pracę do pliku.',
+  'autosave.recovered': 'Autozapis znów działa.',
+  'hint.title': 'Zacznij rysować',
+  'hint.draw':
+    'Ołówek {pencil} · Gumka {eraser} (albo prawy przycisk myszy) · Linia {line} · Wypełnienie {fill}',
+  'hint.navigate': 'Następny / poprzedni glif: {next} i {prev}, albo wybierz go po lewej',
+  'hint.help': '{key} pokazuje wszystkie skróty',
+  'preview.empty': 'Wpisz tekst, aby zobaczyć podgląd.',
   'common.comingSoon': 'Wkrótce',
 };

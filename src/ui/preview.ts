@@ -93,7 +93,8 @@ export function createPreview(editor: Editor, disposers: (() => void)[]): HTMLEl
   const canvas = h('canvas', { class: 'preview-canvas' });
   const fontText = h('div', { class: 'preview-font' });
   const status = h('div', { class: 'preview-status' });
-  const scroll = h('div', { class: 'preview-scroll' }, canvas, fontText);
+  const empty = h('p', { class: 'preview-empty' }, t('preview.empty'));
+  const scroll = h('div', { class: 'preview-scroll' }, canvas, fontText, empty);
 
   let layout: TextLayout | null = null;
   let painted: PaintedText | null = null;
@@ -159,6 +160,7 @@ export function createPreview(editor: Editor, disposers: (() => void)[]): HTMLEl
 
   const render = (): void => {
     frame = 0;
+    empty.hidden = settings.text.trim() !== '';
     if (settings.mode === 'font') {
       showFontText();
       return;

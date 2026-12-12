@@ -684,8 +684,23 @@ Not part of v1. This section is tracked only to keep the API design compatible w
 ## 10. Internationalization
 
 - UI languages: English (default) and Polish.
-- The initial language comes from `navigator.language`. It can be switched in the top bar and the choice is persisted in `localStorage`.
-- Strings live in typed dictionaries (`en.ts`, `pl.ts`). A missing key is a TypeScript error.
+- The initial language comes from `navigator.language`. It can be switched in _View → Language_ and the choice is persisted in `localStorage`; `<html lang>` follows it.
+- Strings live in typed dictionaries (`en.ts`, `pl.ts`). A missing key is a TypeScript error; a test checks that both languages use the same `{parameters}`.
+- Messages thrown by the model (`FontError`) and the automation API are English only; the UI clamps inputs, so they rarely reach users.
+
+---
+
+## 10a. Error handling and empty states
+
+- Uncaught errors and unhandled promise rejections are shown in an error toast (at most one every 3 s) and logged.
+- If the app cannot start, the page shows an error screen with the message and a _Reload_ button.
+- Autosave: when browser storage is unavailable at startup, or a write fails, a toast tells the user to save to a file; a later successful write reports recovery. A corrupt autosave is skipped with a toast.
+- Empty states: a first-run hint on the canvas (main tools, glyph navigation, `F1`) until any glyph has pixels; a hint in the preview when its text is empty; “no match” in the glyph search.
+
+## 10b. Deployment
+
+- `.github/workflows/ci.yml` runs format check, lint, typecheck, tests and build on pushes to `main` and on pull requests.
+- `.github/workflows/deploy.yml` builds and publishes `dist/` to GitHub Pages on pushes to `main` (one-time setup: _Settings → Pages → Source: GitHub Actions_). The relative `base: './'` makes the build work under `/Pixio/`.
 
 ---
 

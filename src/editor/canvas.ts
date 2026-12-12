@@ -1,8 +1,9 @@
 import { type Glyph, formatCodepoint, getGlyph, setGlyph } from '../core/font';
 import { maxGlyphWidth, resizeGlyphColumns } from '../core/glyphOps';
+import { isEmpty } from '../core/bitmap';
 import { isWhitespace } from '../core/validate';
 import { t } from '../i18n';
-import { h } from '../ui/dom';
+import { h, withNodes } from '../ui/dom';
 import type { Editor } from './editor';
 import { renderEditor } from './render';
 import { type Tool, type ToolPointer, createTools } from './tools';
@@ -42,7 +43,8 @@ export function createGlyphCanvas(editor: Editor, disposers: (() => void)[]): HT
     'aria-label': t('canvas.label'),
   });
   const info = h('div', { class: 'canvas-info' });
-  const area = h('main', { class: 'canvas-area' }, canvas, info);
+  const hint = createStartHint(editor, disposers);
+  const area = h('main', { class: 'canvas-area' }, canvas, info, hint);
   const ctx = canvas.getContext('2d', { alpha: true })!;
   const tools = createTools();
 
@@ -326,4 +328,32 @@ export function createGlyphCanvas(editor: Editor, disposers: (() => void)[]): HT
   });
 
   return area;
+}
+
+/** First-run hint shown until any glyph has pixels. */
+function createStartHint(editor: Editor, disposers: (() => void)[]): HTMLElement {
+  const key = (text: string): HTMLElement => h('kbd', {}, text);
+  // Placeholders are filled after translation, so `t` gets no parameters here.
+  const line = (text: string, nodes: Record<string, Node>): HTMLElement =>
+    h('span', {}, ...withNodes(text, nodes));
+  const hint = h(
+    'div',
+    { class: 'canvas-hint', 'aria-live': 'polite' },
+    h('strong', {}, t('hint.title')),
+    line(t('hint.draw'), { pencil: key('B'), eraser: key('E'), line: key('L'), fill: key('G') }),
+    line(t('hint.navigate'), { next: key('.'), prev: key(',') }),
+    line(t('hint.help'), { key: key('F1') }),
+  );
+  let lastFont = editor.store.font;
+  const update = (): void => {
+    lastFont = editor.store.font;
+    hint.hidden = [...lastFont.glyphs.values()].some((glyph) => !isEmpty(glyph.bitmap));
+  };
+  disposers.push(
+    editor.store.subscribe(() => {
+      if (editor.store.font !== lastFont) update();
+    }),
+  );
+  update();
+  return hint;
 }
