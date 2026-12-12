@@ -227,15 +227,15 @@ All values are editable in the _New project_ dialog and later in _Font settings_
 
 **Menu bar:**
 
-| Menu  | Items (shortcut)                                                                                                                                                      |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| File  | New… (`Alt+Shift+N`), Open… (`Ctrl+O`), Save (`Ctrl+S`), Save as… (`Ctrl+Shift+S`), Export… (`Ctrl+Shift+E`)                                                          |
-| Edit  | Undo (`Ctrl+Z`), Redo (`Ctrl+Y`), Cut, Copy, Paste, Delete, Select all (`Ctrl+A`), Deselect (`Ctrl+D`)                                                                |
-| Glyph | Previous / next glyph (`,` / `.`), Flip horizontal (`Shift+H`), Flip vertical (`Shift+V`), Invert (`Ctrl+I`), Clear, Trim width to content, Add glyphs…, Remove glyph |
-| Font  | Font settings…, Validate                                                                                                                                              |
-| Tools | Pencil, Eraser, Line, Rectangle, Filled rectangle, Fill, Selection (shortcuts as in §5.3)                                                                             |
-| View  | Zoom in / out / fit, toggles for pixel grid, guides, neighbor glyphs and reference glyph, UI language                                                                 |
-| Help  | Keyboard shortcuts, Automation API, About Pixio                                                                                                                       |
+| Menu  | Items (shortcut)                                                                                                                                                                                               |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File  | New… (`Alt+Shift+N`), Open… (`Ctrl+O`), Save (`Ctrl+S`), Save as… (`Ctrl+Shift+S`), Export… (`Ctrl+Shift+E`)                                                                                                   |
+| Edit  | Undo (`Ctrl+Z`), Redo (`Ctrl+Y`), Cut, Copy, Paste, Delete, Select all (`Ctrl+A`), Deselect (`Ctrl+D`)                                                                                                         |
+| Glyph | Previous / next glyph (`,` / `.`), Flip horizontal (`Shift+H`), Flip vertical (`Shift+V`), Invert (`Ctrl+I`), Clear, Trim width to content, Add / remove column on the left / right, Add glyphs…, Remove glyph |
+| Font  | Font settings…, Validate                                                                                                                                                                                       |
+| Tools | Pencil, Eraser, Line, Rectangle, Filled rectangle, Fill, Selection (shortcuts as in §5.3)                                                                                                                      |
+| View  | Zoom in / out / fit, toggles for pixel grid, guides, neighbor glyphs and reference glyph, Use current glyph as reference, UI language                                                                          |
+| Help  | Keyboard shortcuts, Automation API, About Pixio                                                                                                                                                                |
 
 **Behavior:**
 
@@ -272,26 +272,40 @@ All values are editable in the _New project_ dialog and later in _Font settings_
 
 **Reference glyph (onion skin):**
 
-- Pick any glyph and it is drawn semi-transparent under the edited one.
-- Opacity is adjustable.
+- _View → Use current glyph as reference_ picks the glyph; it is then drawn semi-transparent (accent color) under every other glyph being edited, at its own bearing relative to the origin.
+- The _Reference glyph_ toggle shows or hides it. Opacity is stored in the editor state (default 35%); a slider comes with the properties panel.
 
 **Zoom and pan:**
 
-- Mouse wheel zooms around the cursor.
-- `+` / `-` zoom in and out.
+- Mouse wheel zooms around the cursor, one zoom level per notch (levels 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64).
+- `+` (or `=`) / `-` zoom in and out around the view center.
 - `Space`+drag or the middle mouse button pans.
-- `0` fits the glyph to view.
+- `0` fits the glyph to view. The first view of a session is fitted automatically.
+- Edges are snapped to whole device pixels, so the grid stays crisp at fractional display scaling (e.g. 125%).
+
+**Overlay:** the bottom-left corner shows the glyph character and codepoint, its size, the hovered pixel coordinates and the selection size.
+
+**Editor state** (current glyph, tool, view toggles, zoom and pan) is kept in `localStorage` and restored on reload. Selection and clipboard are not.
 
 ### 5.3 Tools (Aseprite-style shortcuts)
 
-| Tool      | Key | Behavior                                                                                                                |
-| --------- | --- | ----------------------------------------------------------------------------------------------------------------------- |
-| Pencil    | `B` | Left = draw, right = erase. `Shift`+click draws a line from the last point.                                             |
-| Eraser    | `E` | Left = erase.                                                                                                           |
-| Line      | `L` | Left = draw, right = erase. `Shift` snaps to 0°/45°/90°.                                                                |
-| Rectangle | `U` | Outline. `Shift+U` = filled. Right button erases.                                                                       |
-| Fill      | `G` | 4-connected flood fill. Right button fills with off.                                                                    |
-| Selection | `M` | Rectangular selection; supports move, copy, cut, paste and delete. Moving with arrow keys shifts the selection by 1 px. |
+| Tool      | Key | Behavior                                                                                                                               |
+| --------- | --- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Pencil    | `B` | Left = draw, right = erase. `Shift`+click draws a line from the last point.                                                            |
+| Eraser    | `E` | Left = erase.                                                                                                                          |
+| Line      | `L` | Left = draw, right = erase. `Shift` snaps to 0°/45°/90°.                                                                               |
+| Rectangle | `U` | Outline. `Shift+U` = filled. Right button erases.                                                                                      |
+| Fill      | `G` | 4-connected flood fill. Right button fills with off.                                                                                   |
+| Selection | `M` | Drag to select, drag inside to move, click outside to deselect. Arrow keys move the selection by 1 px; `Escape` or `Ctrl+D` deselects. |
+
+**Selection details:**
+
+- The selection is clipped to the glyph bitmap when created.
+- Moving or transforming it _lifts_ its pixels into a floating layer drawn over the rest (off-pixels are transparent). Pixels the floating layer passes over are kept, not destroyed. Each move, arrow press or transform is one undo step.
+- With a selection, Flip, Invert and Clear act on the selection only; `Del` / `Backspace` clears it.
+- Copy (`Ctrl+C`) copies the selection, or the whole glyph (pixels, width and spacing) when nothing is selected. Paste puts a region back as a floating selection at its original position and switches to the selection tool; a whole glyph replaces the current one.
+- The clipboard is internal to Pixio.
+- Any other edit, undo/redo, switching glyphs or switching to another tool drops the selection (its pixels stay where they are).
 
 ### 5.4 Glyph operations
 
@@ -301,7 +315,7 @@ All values are editable in the _New project_ dialog and later in _Font settings_
 
 **Width editing:**
 
-- Numeric input, or drag the right edge handle on the canvas.
+- Numeric input, or drag the handle on the bitmap's right edge on the canvas (one undo step per drag).
 - Add or remove a column on the left or right. Adding on the left shifts the content right.
 - Trim empty columns: auto-fit width to content and adjust `leftBearing` accordingly.
 

@@ -36,6 +36,15 @@ export const en = {
   'cmd.glyph.add': 'Add glyphs…',
   'cmd.glyph.remove': 'Remove glyph',
 
+  'cmd.glyph.addColumnLeft': 'Add column on the left',
+  'cmd.glyph.addColumnRight': 'Add column on the right',
+  'cmd.glyph.removeColumnLeft': 'Remove column on the left',
+  'cmd.glyph.removeColumnRight': 'Remove column on the right',
+  'cmd.glyph.shift': 'Shift glyph content',
+  'cmd.selection.nudge': 'Move selection',
+  'cmd.view.setReference': 'Use current glyph as reference',
+  'canvas.label': 'Glyph editor canvas',
+
   'cmd.font.settings': 'Font settings…',
   'cmd.font.validate': 'Validate',
 

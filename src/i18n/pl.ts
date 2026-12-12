@@ -38,6 +38,15 @@ export const pl: Messages = {
   'cmd.glyph.add': 'Dodaj glify…',
   'cmd.glyph.remove': 'Usuń glif',
 
+  'cmd.glyph.addColumnLeft': 'Dodaj kolumnę z lewej',
+  'cmd.glyph.addColumnRight': 'Dodaj kolumnę z prawej',
+  'cmd.glyph.removeColumnLeft': 'Usuń kolumnę z lewej',
+  'cmd.glyph.removeColumnRight': 'Usuń kolumnę z prawej',
+  'cmd.glyph.shift': 'Przesuń zawartość glifu',
+  'cmd.selection.nudge': 'Przesuń zaznaczenie',
+  'cmd.view.setReference': 'Ustaw bieżący glif jako referencyjny',
+  'canvas.label': 'Płótno edytora glifu',
+
   'cmd.font.settings': 'Ustawienia fontu…',
   'cmd.font.validate': 'Sprawdź poprawność',
 

@@ -2,16 +2,19 @@ import { describe, expect, it } from 'vitest';
 import type { App } from '../src/app';
 import { createFont } from '../src/core/font';
 import { DocumentStore } from '../src/core/store';
+import { createEditorCommands } from '../src/editor/commands';
+import { Editor } from '../src/editor/editor';
 import { createAppCommands } from '../src/ui/appCommands';
 import { APP_MENUS } from '../src/ui/appMenus';
 import { parseShortcut } from '../src/ui/shortcuts';
 
+const store = new DocumentStore(createFont());
 const fakeApp = {
-  store: new DocumentStore(createFont()),
+  store,
   open: async () => {},
   save: async () => {},
 } as unknown as App;
-const commands = createAppCommands(fakeApp);
+const commands = [...createAppCommands(fakeApp), ...createEditorCommands(new Editor(store, null))];
 
 describe('app menus', () => {
   const ids = new Set(commands.map((command) => command.id));

@@ -1,5 +1,7 @@
 import './styles/main.css';
 import { App } from './app';
+import { createEditorCommands } from './editor/commands';
+import { Editor } from './editor/editor';
 import { initLocale, onLocaleChange } from './i18n';
 import { createAppCommands } from './ui/appCommands';
 import { registerCommands } from './ui/commands';
@@ -11,11 +13,12 @@ if (!root) throw new Error('Pixio: #app root element not found');
 
 initLocale();
 const app = await App.start();
-registerCommands(createAppCommands(app));
+const editor = new Editor(app.store);
+registerCommands([...createAppCommands(app), ...createEditorCommands(editor)]);
 installShortcuts();
 
-let disposeShell = renderShell(root, app);
+let disposeShell = renderShell(root, app, editor);
 onLocaleChange(() => {
   disposeShell();
-  disposeShell = renderShell(root, app);
+  disposeShell = renderShell(root, app, editor);
 });

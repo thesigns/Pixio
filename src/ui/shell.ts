@@ -1,23 +1,21 @@
 import type { App } from '../app';
+import { createGlyphCanvas } from '../editor/canvas';
+import type { Editor } from '../editor/editor';
 import { t, type MessageKey } from '../i18n';
 import { APP_MENUS } from './appMenus';
+import { getCommand, runCommand } from './commands';
 import { h } from './dom';
 import { createMenuBar } from './menubar';
 
-interface ToolDef {
-  id: string;
-  label: MessageKey;
-  key: string;
-  icon: string;
-}
-
-const TOOLS: readonly ToolDef[] = [
-  { id: 'pencil', label: 'tool.pencil', key: 'B', icon: '✎' },
-  { id: 'eraser', label: 'tool.eraser', key: 'E', icon: '⌫' },
-  { id: 'line', label: 'tool.line', key: 'L', icon: '╱' },
-  { id: 'rectangle', label: 'tool.rectangle', key: 'U', icon: '▭' },
-  { id: 'fill', label: 'tool.fill', key: 'G', icon: '◧' },
-  { id: 'selection', label: 'tool.selection', key: 'M', icon: '⬚' },
+/** Toolbar buttons: tool command id and icon. Labels and shortcuts come from the commands. */
+const TOOLBAR: readonly { command: string; icon: string }[] = [
+  { command: 'tool.pencil', icon: '✎' },
+  { command: 'tool.eraser', icon: '⌫' },
+  { command: 'tool.line', icon: '╱' },
+  { command: 'tool.rectangle', icon: '▭' },
+  { command: 'tool.rectangleFilled', icon: '■' },
+  { command: 'tool.fill', icon: '◧' },
+  { command: 'tool.selection', icon: '⬚' },
 ];
 
 /** Project name with an unsaved-changes marker; also keeps the tab title in sync. */
@@ -56,40 +54,39 @@ function panel(title: MessageKey, className: string, placeholder: MessageKey): H
   );
 }
 
-function toolbar(): HTMLElement {
+function toolbar(editor: Editor, disposers: (() => void)[]): HTMLElement {
   const bar = h('aside', { class: 'toolbar', 'aria-label': t('tool.toolbar') });
-  for (const tool of TOOLS) {
-    bar.append(
-      h(
-        'button',
-        {
-          class: 'tool',
-          type: 'button',
-          disabled: true,
-          'data-tool': tool.id,
-          title: `${t(tool.label)} (${tool.key})`,
-          'aria-label': t(tool.label),
-        },
-        tool.icon,
-      ),
+  const buttons = TOOLBAR.map(({ command: id, icon }) => {
+    const command = getCommand(id);
+    const button = h(
+      'button',
+      {
+        class: 'tool',
+        type: 'button',
+        title: command.shortcut ? `${t(command.label)} (${command.shortcut})` : t(command.label),
+        'aria-label': t(command.label),
+      },
+      icon,
     );
-  }
+    button.addEventListener('click', () => runCommand(id));
+    bar.append(button);
+    return { button, command };
+  });
+  const update = (): void => {
+    for (const { button, command } of buttons) {
+      button.setAttribute('aria-pressed', String(command.isChecked?.() ?? false));
+    }
+  };
+  update();
+  disposers.push(editor.subscribe(update));
   return bar;
-}
-
-function canvasArea(): HTMLElement {
-  return h(
-    'main',
-    { class: 'canvas-area' },
-    h('p', { class: 'placeholder' }, t('placeholder.canvas')),
-  );
 }
 
 /**
  * Renders the application layout into `root`, replacing its content.
  * Returns a function that detaches the shell's subscriptions.
  */
-export function renderShell(root: HTMLElement, app: App): () => void {
+export function renderShell(root: HTMLElement, app: App, editor: Editor): () => void {
   const disposers: (() => void)[] = [];
   root.replaceChildren(
     h(
@@ -97,8 +94,8 @@ export function renderShell(root: HTMLElement, app: App): () => void {
       { class: 'app' },
       topbar(app, disposers),
       panel('panel.glyphs', 'glyphs', 'placeholder.glyphs'),
-      toolbar(),
-      canvasArea(),
+      toolbar(editor, disposers),
+      createGlyphCanvas(editor, disposers),
       h(
         'div',
         { class: 'sidebar' },
