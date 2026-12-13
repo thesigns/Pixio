@@ -12,6 +12,7 @@ Everything runs in your browser: there is no account, and your projects never le
 - Aseprite-style tools and shortcuts: pencil, eraser, line, rectangles, fill, selection with move, flip and copy/paste.
 - Guides for the baseline, x-height and cap height; a reference glyph (onion skin); neighbouring glyphs for context.
 - Character set presets (Basic Latin, Latin-1, Polish, Latin Extended-A) and any characters or ranges you type.
+- A Unicode 17.0 character map: browse every block, see what the font covers and add characters from it.
 - Live text preview, plus a _Font test_ mode that renders the exported font as real text.
 - Export to WOFF2, WOFF and TTF with a ready-to-paste `@font-face` snippet. `1em` equals the cell height, so the font is pixel-perfect at `font-size: <cellHeight>px` and at its integer multiples.
 - Projects are saved as `.pixio` files (readable JSON) and autosaved in the browser.

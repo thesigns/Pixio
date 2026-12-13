@@ -97,6 +97,7 @@ export function exportDialog(editor: Editor): void {
   let busy = false;
   const dialog = openDialog({
     title: t('export.title'),
+    ignoreBackdrop: true,
     body: h('div', { class: 'help-body' }, body),
     className: 'dialog-wide',
     buttons: [

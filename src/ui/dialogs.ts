@@ -14,6 +14,7 @@ import {
 import type { App } from '../app';
 import type { Editor } from '../editor/editor';
 import { type MessageKey, t } from '../i18n';
+import { runCommand } from './commands';
 import { h } from './dom';
 import { openDialog } from './dialog';
 import { checkboxField, numberField, selectField, textField } from './form';
@@ -128,6 +129,7 @@ export async function newProjectDialog(app: App): Promise<void> {
   let created: Font | null = null;
   const dialog = openDialog({
     title: t('newProject.title'),
+    ignoreBackdrop: true,
     body,
     className: 'dialog-form',
     buttons: [
@@ -202,6 +204,7 @@ export async function addGlyphsDialog(editor: Editor): Promise<void> {
 
   const dialog = openDialog({
     title: t('addGlyphs.title'),
+    ignoreBackdrop: true,
     body: h(
       'div',
       { class: 'form' },
@@ -212,10 +215,13 @@ export async function addGlyphsDialog(editor: Editor): Promise<void> {
     ),
     className: 'dialog-form',
     buttons: [
+      { label: t('cmd.glyph.unicodeMap'), value: 'unicode' },
       { label: t('dialog.cancel'), value: 'cancel' },
       { label: t('dialog.add'), value: 'add', kind: 'primary' },
     ],
-    onButton: () => {
+    submitValue: 'add',
+    onButton: (value) => {
+      if (value === 'unicode') return true;
       const result = collect();
       return 'codepoints' in result && result.codepoints.length > 0;
     },
@@ -234,7 +240,9 @@ export async function addGlyphsDialog(editor: Editor): Promise<void> {
   for (const preset of presets) preset.field.input.addEventListener('change', update);
   update();
 
-  if ((await dialog.result) !== 'add') return;
+  const choice = await dialog.result;
+  if (choice === 'unicode') runCommand('glyph.unicodeMap');
+  if (choice !== 'add') return;
   const result = collect();
   if (!('codepoints' in result) || result.codepoints.length === 0) return;
   applySafely(editor, 'glyph.add', (f) => addGlyphs(f, result.codepoints));
@@ -262,6 +270,7 @@ export async function fontSettingsDialog(editor: Editor): Promise<void> {
   }));
   const dialog = openDialog({
     title: t('fontSettings.title'),
+    ignoreBackdrop: true,
     body: h('div', { class: 'form' }, ...fields.map((f) => f.field.row)),
     className: 'dialog-form',
     buttons: [
@@ -341,6 +350,7 @@ export async function cellHeightDialog(editor: Editor): Promise<void> {
 
   const dialog = openDialog({
     title: t('cellHeight.title'),
+    ignoreBackdrop: true,
     body: h('div', { class: 'form' }, height.row, anchor.row, result, warning),
     className: 'dialog-form',
     buttons: [

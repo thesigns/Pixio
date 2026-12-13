@@ -25,6 +25,13 @@ export function createPanelCommands(app: App, editor: Editor): Command[] {
     },
     { id: 'glyph.add', label: 'cmd.glyph.add', run: () => void addGlyphsDialog(editor) },
     {
+      id: 'glyph.unicodeMap',
+      label: 'cmd.glyph.unicodeMap',
+      shortcut: 'Ctrl+U',
+      // The dialog and its Unicode data are a separate chunk, loaded on first use.
+      run: () => void import('./unicodeMap').then((m) => m.unicodeMapDialog(editor)),
+    },
+    {
       id: 'glyph.remove',
       label: 'cmd.glyph.remove',
       run: () => {

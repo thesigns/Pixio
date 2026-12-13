@@ -22,6 +22,11 @@ export interface DialogOptions {
   focus?: HTMLElement;
   /** Prevent closing with Escape or a backdrop click. */
   persistent?: boolean;
+  /**
+   * Keep the dialog open on a backdrop click (Escape still cancels), for dialogs where work
+   * such as a selection would be lost to a stray click.
+   */
+  ignoreBackdrop?: boolean;
   className?: string;
 }
 
@@ -34,7 +39,7 @@ export interface OpenDialog {
   setDisabled: (value: string, disabled: boolean) => void;
 }
 
-/** Modal dialog on <dialog>: Enter submits, Escape and backdrop click cancel. */
+/** Modal dialog on <dialog>: Enter submits, Escape and (unless ignored) a backdrop click cancel. */
 export function openDialog(options: DialogOptions): OpenDialog {
   let resolveResult!: (value: string | null) => void;
   const result = new Promise<string | null>((resolve) => (resolveResult = resolve));
@@ -93,7 +98,7 @@ export function openDialog(options: DialogOptions): OpenDialog {
     if (!options.persistent) close(null);
   });
   dialog.addEventListener('click', (event) => {
-    if (event.target === dialog && !options.persistent) close(null);
+    if (event.target === dialog && !options.persistent && !options.ignoreBackdrop) close(null);
   });
 
   document.body.append(dialog);

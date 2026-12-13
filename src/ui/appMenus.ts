@@ -40,6 +40,7 @@ export const APP_MENUS: readonly MenuDef[] = [
       'glyph.removeColumnRight',
       '-',
       'glyph.add',
+      'glyph.unicodeMap',
       'glyph.remove',
     ],
   },
