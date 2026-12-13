@@ -210,16 +210,18 @@ All values are editable in the _New project_ dialog (changing the cell height th
 
 A large modal dialog for browsing all of Unicode 17.0 block by block and adding characters from it. Three columns: block list, character grid, details; below them the selection count and the buttons.
 
-- **Block list:** every block of Unicode 17.0, grouped by plane (0 Basic Multilingual, 1 Supplementary Multilingual, 2 Supplementary Ideographic, 3 Tertiary Ideographic, 14 Supplementary Special-purpose, 15–16 Supplementary Private Use). Each row shows the block name, its range and its coverage as `in font/assigned` (e.g. `12/128`); fully covered blocks get a check mark. A filter field above the list matches block names (case-insensitive substring). Typing a single character or a code (`U+0142`, `0142`) instead jumps to its block and focuses its cell.
+- **Block list:** every block of Unicode 17.0, grouped by plane (0 Basic Multilingual, 1 Supplementary Multilingual, 2 Supplementary Ideographic, 3 Tertiary Ideographic, 14 Supplementary Special-purpose, 15–16 Supplementary Private Use). Each row shows the block name, its range and its coverage as `in font/assigned` (e.g. `12/128`); fully covered blocks get a check mark. A filter field above the list matches block names (case-insensitive substring). Typing a single character or a code (`U+0142`, `0142`) instead jumps to its block and focuses its cell; other text of two or more characters also searches character names (below).
 - **Character grid:** the selected block in rows of 16, each row headed by its code (`U+004x`), as in the official code charts. A cell shows the character in the system fonts. Characters already in the font get an accent border; unassigned codepoints, surrogates and noncharacters are dimmed and cannot be selected; controls, format characters and whitespace show `·` (space shows `␣`), as in the glyph grid, and combining marks are shown on a dotted circle (`◌́`). A _Show my glyphs_ toggle draws the font's own pixel thumbnails in the cells of characters it contains. Only the visible rows are in the DOM, so the largest blocks (CJK, ~20,000 cells) scroll smoothly.
-- **Details:** the hovered or focused character, large, with its code, its block, its general category (Letter, Mark, Number, Punctuation, Symbol, Separator, Other) and whether it is in the font, missing or unassigned. Character names come in the second step (below).
+- **Details:** the hovered or focused character, large, with its code, its block, its general category (Letter, Mark, Number, Punctuation, Symbol, Separator, Other) whether it is in the font, missing or unassigned, and its name (below). A cell's tooltip shows its code and name.
 - **Selecting:** click toggles a character; `Shift`+click selects the range from the last clicked cell within the block; arrow keys move the focus and `Space` toggles. The selection is kept across blocks while the dialog is open. Characters already in the font cannot be selected. The footer shows `Selected: {count}` and _Clear selection_.
 - **Adding:** _Add selected_ (or `Enter`) adds the selected characters, and _Add missing from block_ adds every assigned character of the block that is not in the font yet. Either is one undo step, selects the first new glyph and closes the dialog. Like the _Add glyphs_ dialog, one addition is limited to 4,096 glyphs; above that the button is disabled, with the limit in its tooltip (_Add missing from block_) or next to the selection count (_Add selected_).
 - **Going to a glyph:** double-clicking a character that is in the font closes the dialog and selects that glyph.
 - A click outside the dialog does not close it (the selection would be lost); _Cancel_ and `Escape` do.
 - The dialog opens at the block it was last showing in this session, otherwise at the block of the current glyph. Nothing is persisted.
 - **Data:** block ranges and names, plus the assigned codepoints with their general category as compact ranges, are generated from the Unicode 17.0 data files (`Blocks.txt`, `DerivedGeneralCategory.txt`) by `scripts/unicode-data.mjs` into `src/core/unicodeData.ts`. The generated file is committed; the script runs only when moving to a new Unicode version. It does not depend on the browser's or Node's own Unicode version, so the map and the tests behave the same everywhere. The data is a separate chunk, loaded when the dialog first opens.
-- **Second step (later):** character names (e.g. LATIN SMALL LETTER L WITH STROKE) from `UnicodeData.txt`, shown in the details and searchable from the filter field. They are a few hundred kilobytes even compressed, so they are a separate chunk loaded on demand.
+- **Character names:** the official names (e.g. LATIN SMALL LETTER L WITH STROKE), English only. Controls, whose name in `UnicodeData.txt` is `<control>`, show their control alias from `NameAliases.txt` (e.g. NULL, LINE FEED). Names that follow from the codepoint are derived, not stored: CJK unified ideographs and Tangut ideographs (`CJK UNIFIED IDEOGRAPH-4E00`), Hangul syllables (the Unicode algorithm, e.g. HANGUL SYLLABLE GA), and the ranges whose names end in their own code (Egyptian hieroglyphs, Khitan small script, Nüshu, CJK compatibility ideographs). Private use characters, surrogates and unassigned codepoints have no name.
+- **Name data:** generated by the same script into `src/core/unicodeNames.ts` (about 0.9 MB, about 140 KB compressed), a chunk of its own, loaded in the background when the dialog opens; until it arrives, names are simply blank.
+- **Name search:** text in the filter field that is not a character or a code, two or more characters long, also searches names. Every word of the query must be the start of a word of the name (words are separated by spaces and hyphens), in any order, case-insensitively; a single letter or digit must be a whole word, as it would otherwise match LATIN, LETTER… everywhere (`l stroke` finds Ł and ł, `arrow left` finds LEFTWARDS ARROW). Derived names are not searched, since they would flood the results; those characters are found by code. While there are matches, a _Search results ({count})_ entry heads the block list and the grid shows the matching characters in codepoint order, in rows of 16 without row codes; clicking a block shows that block, clicking the entry shows the results again. Selecting and adding work as in a block, with _Add missing from results_ in place of _Add missing from block_. At most 2,000 results are shown; above that a hint asks to refine the search.
 
 **Glyph grid** (left panel):
 
@@ -753,6 +755,8 @@ pixio/
 │  │  ├─ charsets.ts       # presets, codepoint parsing
 │  │  ├─ unicode.ts        # Unicode blocks, planes, assigned codepoints, categories, coverage
 │  │  ├─ unicodeData.ts    # generated from the Unicode 17.0 data files (lazy chunk)
+│  │  ├─ unicodeNames.ts   # generated character names (lazy chunk of its own)
+│  │  ├─ unicodeNameSearch.ts # name lookup (derived names) and name search
 │  │  ├─ history.ts        # snapshot undo/redo
 │  │  ├─ store.ts          # document store: apply, transactions, dirty state, change events
 │  │  ├─ textLayout.ts     # text layout for the preview and rendering
@@ -786,7 +790,7 @@ pixio/
 │  ├─ pixio.ts             # Node CLI commands (build / validate / info), run()
 │  └─ main.ts              # CLI entry point
 ├─ scripts/
-│  └─ unicode-data.mjs     # regenerates src/core/unicodeData.ts from the Unicode data files
+│  └─ unicode-data.mjs     # regenerates src/core/unicodeData.ts and unicodeNames.ts from the Unicode data files
 ├─ docs/
 │  └─ automation.md        # API + CLI reference, agent workflow example
 └─ tests/                  # Vitest: bitmap, outline, ttf, projectFile, history, api, cli
@@ -805,6 +809,6 @@ pixio/
 7. **WOFF / WOFF2 export:** export dialog, warnings, CSS snippet.
 8. **i18n + polish:** Polish translation, empty states, error handling, deploy config.
 9. **CLI:** `pixio build | validate | info`, with tests and docs.
-10. **Unicode character map:** generated Unicode 17.0 data with tests, the character map dialog (§4). Character names follow as a second step.
+10. **Unicode character map:** generated Unicode 17.0 data with tests, the character map dialog (§4); then character names in the details and name search.
 
 Each milestone ends in a working, runnable state.

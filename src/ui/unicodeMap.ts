@@ -14,6 +14,7 @@ import {
   isAddable,
   parseCodepointQuery,
 } from '../core/unicode';
+import type * as NameSearch from '../core/unicodeNameSearch';
 import type { Editor } from '../editor/editor';
 import { type MessageKey, t } from '../i18n';
 import { h } from './dom';
@@ -28,6 +29,9 @@ const ROW_HEIGHT = 44;
 /** Rows rendered above and below the visible ones, so fast scrolling does not show gaps. */
 const OVERSCAN = 6;
 const THUMB_HEIGHT = 28;
+const MAX_RESULTS = 2000;
+/** Shorter queries would match most names and only slow typing down. */
+const MIN_NAME_QUERY = 2;
 
 const PLANE_GROUPS: readonly { planes: readonly number[]; label: MessageKey }[] = [
   { planes: [0], label: 'umap.plane.bmp' },
@@ -40,6 +44,45 @@ const PLANE_GROUPS: readonly { planes: readonly number[]; label: MessageKey }[] 
 
 const hex = (cp: number): string => formatCodepoint(cp).slice(2);
 
+/** What the grid shows: a block, or name search results (block === null). */
+interface GridView {
+  block: UnicodeBlock | null;
+  length: number;
+  at(index: number): number | undefined;
+  indexOf(cp: number): number;
+}
+
+function blockView(block: UnicodeBlock): GridView {
+  const length = block.end - block.start + 1;
+  return {
+    block,
+    length,
+    at: (i) => (i >= 0 && i < length ? block.start + i : undefined),
+    indexOf: (cp) => (cp >= block.start && cp <= block.end ? cp - block.start : -1),
+  };
+}
+
+function resultsView(codepoints: readonly number[]): GridView {
+  return {
+    block: null,
+    length: codepoints.length,
+    at: (i) => codepoints[i],
+    indexOf: (cp) => {
+      // Results are in codepoint order.
+      let lo = 0;
+      let hi = codepoints.length - 1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const value = codepoints[mid]!;
+        if (value === cp) return mid;
+        if (value < cp) lo = mid + 1;
+        else hi = mid - 1;
+      }
+      return -1;
+    },
+  };
+}
+
 // Kept for the session (not persisted): the dialog reopens where it was left.
 let lastBlock: UnicodeBlock | null = null;
 let lastShowMine = false;
@@ -50,13 +93,18 @@ export function unicodeMapDialog(editor: Editor): void {
   const inFont = (cp: number): boolean => glyphs.has(cp);
   const canSelect = (cp: number): boolean => isAddable(cp) && !inFont(cp);
 
+  // The last block shown, also while search results are on screen.
   let block = lastBlock ?? blockOf(editor.glyph) ?? BLOCKS[0]!;
-  let focusCp =
-    editor.glyph >= block.start && editor.glyph <= block.end ? editor.glyph : block.start;
+  let view = blockView(block);
+  let focusIndex = Math.max(0, view.indexOf(editor.glyph));
   let hoverCp: number | null = null;
   let anchorCp: number | null = null;
   let gotoCp: number | null = null;
+  let results: NameSearch.NameSearchResult | null = null;
+  // Character names arrive in a chunk of their own, after the dialog is up.
+  let names: typeof NameSearch | null = null;
   const selected = new Set<number>();
+  const focusCp = (): number => view.at(focusIndex) ?? 0;
 
   // --- Block list ---
 
@@ -69,9 +117,16 @@ export function unicodeMapDialog(editor: Editor): void {
     spellcheck: false,
     autocomplete: 'off',
   });
+  const resultsName = h('span', { class: 'umap-block-name' });
+  const resultsItem = h(
+    'button',
+    { class: 'umap-block umap-results', type: 'button', role: 'option', hidden: true },
+    resultsName,
+  );
+  resultsItem.addEventListener('click', () => showResults());
   const blockItems = new Map<UnicodeBlock, HTMLButtonElement>();
   const planeHeaders: { element: HTMLElement; blocks: UnicodeBlock[] }[] = [];
-  const blockList = h('div', { class: 'umap-blocks', role: 'listbox' });
+  const blockList = h('div', { class: 'umap-blocks', role: 'listbox' }, resultsItem);
   for (const group of PLANE_GROUPS) {
     const blocks = BLOCKS.filter((b) => group.planes.includes(b.plane));
     const header = h('div', { class: 'umap-plane' }, t(group.label));
@@ -101,8 +156,8 @@ export function unicodeMapDialog(editor: Editor): void {
 
   // --- Character grid ---
 
-  const blockTitle = h('span', { class: 'umap-title' });
-  const blockRange = h('span', { class: 'umap-range' });
+  const viewTitle = h('span', { class: 'umap-title' });
+  const viewSubtitle = h('span', { class: 'umap-range' });
   const showMine = checkboxField(t('umap.showMine'), lastShowMine);
   const columnHeader = h(
     'div',
@@ -117,6 +172,7 @@ export function unicodeMapDialog(editor: Editor): void {
 
   const detailChar = h('div', { class: 'umap-detail-char' });
   const detailCode = h('div', { class: 'umap-detail-code' });
+  const detailName = h('div', { class: 'umap-detail-name' });
   const detailBlock = h('dd');
   const detailCategory = h('dd');
   const detailStatus = h('dd');
@@ -125,6 +181,7 @@ export function unicodeMapDialog(editor: Editor): void {
     { class: 'umap-details' },
     detailChar,
     detailCode,
+    detailName,
     h(
       'dl',
       {},
@@ -155,7 +212,7 @@ export function unicodeMapDialog(editor: Editor): void {
       h(
         'div',
         { class: 'umap-main' },
-        h('div', { class: 'umap-head' }, blockTitle, blockRange, showMine.row),
+        h('div', { class: 'umap-head' }, viewTitle, viewSubtitle, showMine.row),
         columnHeader,
         scroller,
       ),
@@ -170,20 +227,21 @@ export function unicodeMapDialog(editor: Editor): void {
     submitValue: 'add',
     focus: filter,
     onButton: (value) => {
-      const codepoints = value === 'missing' ? missingInBlock() : [...selected];
+      const codepoints = value === 'missing' ? missingInView() : [...selected];
       return codepoints.length > 0 && codepoints.length <= MAX_RANGE;
     },
   });
   const missingButton = dialog.element.querySelector<HTMLButtonElement>('button[value="missing"]')!;
 
-  function missingInBlock(): number[] {
-    return addableCodepoints(block).filter((cp) => !inFont(cp));
+  function missingInView(): number[] {
+    if (view.block) return addableCodepoints(view.block).filter((cp) => !inFont(cp));
+    return (results?.codepoints ?? []).filter(canSelect);
   }
 
   // --- Rendering ---
 
   function renderRows(): void {
-    const rowCount = (block.end - block.start + 1) / COLUMNS;
+    const rowCount = Math.ceil(view.length / COLUMNS);
     const first = Math.max(0, Math.floor(scroller.scrollTop / ROW_HEIGHT) - OVERSCAN);
     const last = Math.min(
       rowCount - 1,
@@ -192,31 +250,37 @@ export function unicodeMapDialog(editor: Editor): void {
     const scale = Math.max(1, Math.floor(THUMB_HEIGHT / editor.store.font.metrics.cellHeight));
     const elements: HTMLElement[] = [];
     for (let r = first; r <= last; r++) {
-      const rowStart = block.start + r * COLUMNS;
+      const rowStart = r * COLUMNS;
+      const code = view.block ? `${hex(view.block.start + rowStart).slice(0, -1)}x` : '';
       const row = h(
         'div',
         { class: 'umap-row', role: 'row', style: `top: ${r * ROW_HEIGHT}px` },
-        h('span', { class: 'umap-row-code' }, `${hex(rowStart).slice(0, -1)}x`),
+        h('span', { class: 'umap-row-code' }, code),
       );
-      for (let cp = rowStart; cp < rowStart + COLUMNS; cp++) row.append(renderCell(cp, scale));
+      for (let i = rowStart; i < rowStart + COLUMNS; i++) {
+        const cp = view.at(i);
+        row.append(cp === undefined ? h('span') : renderCell(cp, i, scale));
+      }
       elements.push(row);
     }
     rows.replaceChildren(...elements);
   }
 
-  function renderCell(cp: number, scale: number): HTMLElement {
+  function renderCell(cp: number, index: number, scale: number): HTMLElement {
     const has = inFont(cp);
     const classes = ['umap-cell'];
     if (has) classes.push('is-in-font');
     if (selected.has(cp)) classes.push('is-selected');
     if (!has && !isAddable(cp)) classes.push('is-disabled');
+    const name = names?.characterName(cp);
     const cell = h('button', {
       class: classes.join(' '),
       type: 'button',
       role: 'gridcell',
-      tabindex: cp === focusCp ? 0 : -1,
-      title: formatCodepoint(cp),
+      tabindex: index === focusIndex ? 0 : -1,
+      title: name ? `${formatCodepoint(cp)} ${name}` : formatCodepoint(cp),
       'data-cp': cp,
+      'data-index': index,
       'aria-selected': selected.has(cp) ? 'true' : undefined,
     });
     const glyph = showMine.input.checked ? glyphs.get(cp) : undefined;
@@ -231,10 +295,11 @@ export function unicodeMapDialog(editor: Editor): void {
   }
 
   function renderDetails(): void {
-    const cp = hoverCp ?? focusCp;
+    const cp = hoverCp ?? focusCp();
     const category = categoryOf(cp);
     detailChar.textContent = displayChar(cp);
     detailCode.textContent = formatCodepoint(cp);
+    detailName.textContent = names?.characterName(cp) ?? '';
     detailBlock.textContent = blockOf(cp)?.name ?? t('umap.noBlock');
     detailCategory.textContent =
       category === null ? '—' : t(`umap.category.${category}` as MessageKey);
@@ -250,8 +315,10 @@ export function unicodeMapDialog(editor: Editor): void {
   }
 
   function renderFooter(): void {
-    const missing = missingInBlock().length;
-    missingButton.textContent = t('umap.addMissing', { count: missing });
+    const missing = missingInView().length;
+    missingButton.textContent = t(view.block ? 'umap.addMissing' : 'umap.addMissingResults', {
+      count: missing,
+    });
     dialog.setDisabled('missing', missing === 0 || missing > MAX_RANGE);
     selectedLabel.textContent = t('umap.selected', { count: selected.size });
     clearButton.disabled = selected.size === 0;
@@ -263,77 +330,101 @@ export function unicodeMapDialog(editor: Editor): void {
     missingButton.title = missing > MAX_RANGE ? tooMany : '';
   }
 
-  function showBlock(next: UnicodeBlock, cp: number): void {
-    block = next;
-    focusCp = cp;
+  /** Shows a block or the results in the grid, with the focus on the given index. */
+  function setView(next: GridView, index: number): void {
+    view = next;
+    focusIndex = Math.min(Math.max(0, index), view.length - 1);
     hoverCp = null;
     for (const [b, item] of blockItems) {
-      item.classList.toggle('is-active', b === block);
-      item.setAttribute('aria-selected', String(b === block));
+      item.classList.toggle('is-active', b === view.block);
+      item.setAttribute('aria-selected', String(b === view.block));
     }
-    blockItems.get(block)?.scrollIntoView({ block: 'nearest' });
-    blockTitle.textContent = block.name;
-    blockRange.textContent = `${formatCodepoint(block.start)}–${hex(block.end)}`;
-    rows.style.height = `${((block.end - block.start + 1) / COLUMNS) * ROW_HEIGHT}px`;
-    const row = (cp - block.start) / COLUMNS;
-    scroller.scrollTop = Math.max(0, Math.floor(row) * ROW_HEIGHT - scroller.clientHeight / 3);
+    resultsItem.classList.toggle('is-active', view.block === null);
+    resultsItem.setAttribute('aria-selected', String(view.block === null));
+    (view.block ? blockItems.get(view.block) : resultsItem)?.scrollIntoView({ block: 'nearest' });
+    if (view.block) {
+      viewTitle.textContent = view.block.name;
+      viewSubtitle.textContent = `${formatCodepoint(view.block.start)}–${hex(view.block.end)}`;
+    } else {
+      const total = results?.total ?? 0;
+      viewTitle.textContent = t('umap.results', { count: total });
+      viewSubtitle.textContent =
+        total > MAX_RESULTS ? t('umap.resultsLimit', { max: MAX_RESULTS }) : '';
+    }
+    columnHeader.classList.toggle('is-hidden', view.block === null);
+    rows.style.height = `${Math.ceil(view.length / COLUMNS) * ROW_HEIGHT}px`;
+    const row = Math.floor(focusIndex / COLUMNS);
+    scroller.scrollTop = Math.max(0, row * ROW_HEIGHT - scroller.clientHeight / 3);
     renderRows();
     renderDetails();
     renderFooter();
   }
 
-  /** Moves the keyboard focus to a cell of the current block, scrolling it into view. */
-  function focusCell(cp: number): void {
-    focusCp = Math.min(block.end, Math.max(block.start, cp));
-    const top = Math.floor((focusCp - block.start) / COLUMNS) * ROW_HEIGHT;
+  function showBlock(next: UnicodeBlock, cp: number): void {
+    block = next;
+    setView(blockView(next), cp - next.start);
+  }
+
+  function showResults(): void {
+    if (results && results.total > 0) setView(resultsView(results.codepoints), 0);
+  }
+
+  /** Moves the keyboard focus to a cell of the current view, scrolling it into view. */
+  function focusCell(index: number): void {
+    focusIndex = Math.min(view.length - 1, Math.max(0, index));
+    const top = Math.floor(focusIndex / COLUMNS) * ROW_HEIGHT;
     if (top < scroller.scrollTop) scroller.scrollTop = top;
     else if (top + ROW_HEIGHT > scroller.scrollTop + scroller.clientHeight)
       scroller.scrollTop = top + ROW_HEIGHT - scroller.clientHeight;
     renderRows();
-    rows.querySelector<HTMLElement>(`[data-cp="${focusCp}"]`)?.focus();
+    rows.querySelector<HTMLElement>(`[data-index="${focusIndex}"]`)?.focus();
     renderDetails();
   }
 
   // --- Interaction ---
 
-  const cellOf = (target: EventTarget | null): number | null => {
+  const cellOf = (target: EventTarget | null): { cp: number; index: number } | null => {
     const cell = target instanceof Element ? target.closest<HTMLElement>('.umap-cell') : null;
-    return cell ? Number(cell.dataset.cp) : null;
+    return cell ? { cp: Number(cell.dataset.cp), index: Number(cell.dataset.index) } : null;
   };
 
   rows.addEventListener('click', (event) => {
-    const cp = cellOf(event.target);
-    if (cp === null) return;
-    if (event.shiftKey && anchorCp !== null && anchorCp >= block.start && anchorCp <= block.end) {
-      const [from, to] = anchorCp < cp ? [anchorCp, cp] : [cp, anchorCp];
-      for (let c = from; c <= to; c++) if (canSelect(c)) selected.add(c);
-    } else {
-      if (canSelect(cp)) {
-        if (selected.has(cp)) selected.delete(cp);
-        else selected.add(cp);
+    const cell = cellOf(event.target);
+    if (!cell) return;
+    const anchor = anchorCp === null ? -1 : view.indexOf(anchorCp);
+    if (event.shiftKey && anchor >= 0) {
+      const [from, to] = anchor < cell.index ? [anchor, cell.index] : [cell.index, anchor];
+      for (let i = from; i <= to; i++) {
+        const cp = view.at(i);
+        if (cp !== undefined && canSelect(cp)) selected.add(cp);
       }
-      anchorCp = cp;
+    } else {
+      if (canSelect(cell.cp)) {
+        if (selected.has(cell.cp)) selected.delete(cell.cp);
+        else selected.add(cell.cp);
+      }
+      anchorCp = cell.cp;
     }
-    focusCell(cp);
+    focusCell(cell.index);
     renderFooter();
   });
   rows.addEventListener('focusin', (event) => {
-    const cp = cellOf(event.target);
-    if (cp !== null && cp !== focusCp) {
-      focusCp = cp;
+    const cell = cellOf(event.target);
+    if (cell && cell.index !== focusIndex) {
+      focusIndex = cell.index;
       renderDetails();
     }
   });
   rows.addEventListener('dblclick', (event) => {
-    const cp = cellOf(event.target);
-    if (cp === null || !inFont(cp)) return;
-    gotoCp = cp;
+    const cell = cellOf(event.target);
+    if (!cell || !inFont(cell.cp)) return;
+    gotoCp = cell.cp;
     dialog.close('goto');
   });
   rows.addEventListener('mouseover', (event) => {
-    const cp = cellOf(event.target);
-    if (cp !== null && cp !== hoverCp) {
-      hoverCp = cp;
+    const cell = cellOf(event.target);
+    if (cell && cell.cp !== hoverCp) {
+      hoverCp = cell.cp;
       renderDetails();
     }
   });
@@ -349,7 +440,7 @@ export function unicodeMapDialog(editor: Editor): void {
       scrollFrame = 0;
       const hadFocus = rows.contains(document.activeElement);
       renderRows();
-      if (hadFocus) rows.querySelector<HTMLElement>(`[data-cp="${focusCp}"]`)?.focus();
+      if (hadFocus) rows.querySelector<HTMLElement>(`[data-index="${focusIndex}"]`)?.focus();
     });
   });
 
@@ -366,10 +457,10 @@ export function unicodeMapDialog(editor: Editor): void {
     const move = moves[event.key];
     if (move !== undefined) {
       event.preventDefault();
-      focusCell(focusCp + move);
+      focusCell(focusIndex + move);
     } else if (event.key === 'Home' || event.key === 'End') {
       event.preventDefault();
-      focusCell(event.key === 'Home' ? block.start : block.end);
+      focusCell(event.key === 'Home' ? 0 : view.length - 1);
     } else if (event.key === 'Enter') {
       // Enter adds the selection (as in the other dialogs) instead of toggling the cell.
       event.preventDefault();
@@ -387,28 +478,49 @@ export function unicodeMapDialog(editor: Editor): void {
     renderFooter();
   });
 
-  filter.addEventListener('input', () => {
-    const cp = parseCodepointQuery(filter.value);
-    const matches = new Set(cp === null ? filterBlocks(filter.value) : BLOCKS);
+  function applyFilter(): void {
+    const query = filter.value;
+    const cp = parseCodepointQuery(query);
+    const matches = new Set(cp === null ? filterBlocks(query) : BLOCKS);
     for (const [b, item] of blockItems) item.hidden = !matches.has(b);
     for (const header of planeHeaders)
       header.element.hidden = !header.blocks.some((b) => matches.has(b));
-    noBlocks.hidden = matches.size > 0;
+
+    results =
+      cp === null && names && query.trim().length >= MIN_NAME_QUERY
+        ? names.searchNames(query, MAX_RESULTS)
+        : null;
+    const hasResults = results !== null && results.total > 0;
+    resultsItem.hidden = !hasResults;
+    resultsName.textContent = t('umap.results', { count: results?.total ?? 0 });
+    noBlocks.hidden = matches.size > 0 || hasResults;
+
     const target = cp === null ? undefined : blockOf(cp);
-    if (cp !== null && target) showBlock(target, cp);
-  });
+    if (target) showBlock(target, cp!);
+    else if (hasResults) showResults();
+    else if (view.block === null) showBlock(block, block.start);
+  }
+
+  filter.addEventListener('input', applyFilter);
   filter.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
-    const cp = parseCodepointQuery(filter.value);
-    if (cp === null) {
+    if (parseCodepointQuery(filter.value) === null && view.block !== null && !results?.total) {
       const first = BLOCKS.find((b) => !blockItems.get(b)!.hidden);
-      if (first && first !== block) showBlock(first, first.start);
+      if (first && first !== view.block) showBlock(first, first.start);
     }
-    focusCell(focusCp);
+    focusCell(focusIndex);
   });
 
-  showBlock(block, focusCp);
+  setView(view, focusIndex);
+
+  void import('../core/unicodeNameSearch').then((module) => {
+    if (!dialog.element.isConnected) return;
+    names = module;
+    renderRows();
+    renderDetails();
+    if (filter.value.trim()) applyFilter();
+  });
 
   void dialog.result.then((value) => {
     lastBlock = block;
@@ -417,7 +529,7 @@ export function unicodeMapDialog(editor: Editor): void {
       return;
     }
     if (value !== 'add' && value !== 'missing') return;
-    const codepoints = value === 'missing' ? missingInBlock() : [...selected];
+    const codepoints = value === 'missing' ? missingInView() : [...selected];
     if (codepoints.length === 0) return;
     applySafely(editor, 'glyph.add', (font) => addGlyphs(font, codepoints));
     editor.selectGlyph(Math.min(...codepoints));

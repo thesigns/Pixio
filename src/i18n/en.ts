@@ -36,7 +36,7 @@ export const en = {
   'cmd.glyph.add': 'Add glyphs…',
   'cmd.glyph.unicodeMap': 'Unicode character map…',
   'umap.title': 'Unicode {version} character map',
-  'umap.filter': 'Block name, character or U+code',
+  'umap.filter': 'Name, character or U+code',
   'umap.noBlocks': 'No matching blocks',
   'umap.plane.bmp': 'Plane 0 · Basic Multilingual',
   'umap.plane.smp': 'Plane 1 · Supplementary Multilingual',
@@ -64,6 +64,9 @@ export const en = {
   'umap.clearSelection': 'Clear selection',
   'umap.addSelected': 'Add selected',
   'umap.addMissing': 'Add missing from block ({count})',
+  'umap.addMissingResults': 'Add missing from results ({count})',
+  'umap.results': 'Search results ({count})',
+  'umap.resultsLimit': 'Showing the first {max}; refine the search',
   'umap.tooMany': 'Too many glyphs at once (limit: {max})',
   'cmd.glyph.remove': 'Remove glyph',
 

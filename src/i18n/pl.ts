@@ -38,7 +38,7 @@ export const pl: Messages = {
   'cmd.glyph.add': 'Dodaj glify…',
   'cmd.glyph.unicodeMap': 'Tablica znaków Unicode…',
   'umap.title': 'Tablica znaków Unicode {version}',
-  'umap.filter': 'Nazwa bloku, znak lub U+kod',
+  'umap.filter': 'Nazwa, znak lub U+kod',
   'umap.noBlocks': 'Brak pasujących bloków',
   'umap.plane.bmp': 'Płaszczyzna 0 · podstawowa wielojęzyczna',
   'umap.plane.smp': 'Płaszczyzna 1 · uzupełniająca wielojęzyczna',
@@ -66,6 +66,9 @@ export const pl: Messages = {
   'umap.clearSelection': 'Wyczyść zaznaczenie',
   'umap.addSelected': 'Dodaj zaznaczone',
   'umap.addMissing': 'Dodaj brakujące z bloku ({count})',
+  'umap.addMissingResults': 'Dodaj brakujące z wyników ({count})',
+  'umap.results': 'Wyniki wyszukiwania ({count})',
+  'umap.resultsLimit': 'Pokazano pierwszych {max}, doprecyzuj wyszukiwanie',
   'umap.tooMany': 'Za dużo glifów naraz (limit: {max})',
   'cmd.glyph.remove': 'Usuń glif',
 

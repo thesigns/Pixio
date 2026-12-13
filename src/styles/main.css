@@ -837,6 +837,11 @@ canvas {
   color: var(--text-dim);
 }
 
+.umap-results .umap-block-name {
+  font-weight: 600;
+  color: var(--accent);
+}
+
 .umap-block.is-complete .umap-block-count {
   color: var(--accent);
 }
@@ -902,6 +907,10 @@ canvas {
   font-size: 12px;
   text-align: center;
   color: var(--text-dim);
+}
+
+.umap-columns.is-hidden {
+  visibility: hidden;
 }
 
 .umap-row-code {
@@ -977,10 +986,20 @@ canvas {
 }
 
 .umap-detail-code {
-  margin-bottom: 10px;
+  margin-bottom: 4px;
   font-size: 18px;
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+.umap-detail-name {
+  min-height: 2.8em;
+  margin-bottom: 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--text-dim);
 }
 
 .umap-details dl {
