@@ -258,3 +258,29 @@ describe('tools', () => {
     expect(editor.selection).toBeNull();
   });
 });
+
+describe('character preview state', () => {
+  const storageWith = (view: unknown): Storage => {
+    const data = new Map([['pixio.editor', JSON.stringify({ view })]]);
+    return {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => void data.set(key, value),
+    } as Storage;
+  };
+  const store = () => new DocumentStore(createFont());
+
+  it('is on with the sans-serif font by default', () => {
+    const editor = new Editor(store(), null);
+    expect(editor.view.charPreview).toBe(true);
+    expect(editor.view.previewFont).toBe('sans');
+  });
+
+  it('restores a valid font and ignores an unknown one', () => {
+    expect(new Editor(store(), storageWith({ previewFont: 'serif' })).view.previewFont).toBe(
+      'serif',
+    );
+    const editor = new Editor(store(), storageWith({ previewFont: 'fantasy', charPreview: false }));
+    expect(editor.view.previewFont).toBe('sans');
+    expect(editor.view.charPreview).toBe(false);
+  });
+});

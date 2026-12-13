@@ -261,7 +261,7 @@ A large modal dialog for browsing all of Unicode 17.0 block by block and adding 
 | Glyph | Previous / next glyph (`,` / `.`), Flip horizontal (`Shift+H`), Flip vertical (`Shift+V`), Invert (`Ctrl+I`), Clear, Trim width to content, Add / remove column on the left / right, Add glyphs…, Unicode character map… (`Ctrl+U`), Remove glyph |
 | Font  | Font settings…, Validate                                                                                                                                                                                                                          |
 | Tools | Pencil, Eraser, Line, Rectangle, Filled rectangle, Fill, Selection (shortcuts as in §5.3)                                                                                                                                                         |
-| View  | Zoom in / out / fit, toggles for pixel grid, guides, neighbor glyphs and reference glyph, Use current glyph as reference, UI language                                                                                                             |
+| View  | Zoom in / out / fit, toggles for pixel grid, guides, neighbor glyphs and reference glyph, Use current glyph as reference, Character preview, Preview font (sans-serif / serif / monospace), UI language                                           |
 | Help  | Keyboard shortcuts, Automation API, About Pixio                                                                                                                                                                                                   |
 
 **Behavior:**
@@ -303,6 +303,13 @@ A large modal dialog for browsing all of Unicode 17.0 block by block and adding 
 - _View → Use current glyph as reference_, or typing a character into the glyph panel's reference field, picks the glyph; it is then drawn semi-transparent (accent color) over every other glyph being edited, at its own bearing relative to the origin, so the glyph's pixels never hide it.
 - The _Reference glyph_ toggle shows or hides it. Opacity is stored in the editor state (default 35%); a slider comes with the properties panel.
 
+**Character preview:**
+
+- A fixed 160 px box in the top-right corner of the canvas shows the current character set in a system font, large and smooth (as text, not pixels), as a model while drawing. Below the character: its code and a font switch.
+- The font switch cycles through sans-serif (the UI font), serif and monospace; _View → Preview font_ offers the same choice. The box is toggled with _View → Character preview_ (on by default). Both are kept in the editor state.
+- The box never takes clicks meant for the canvas: pointer events pass through it, except on the font switch. While the pointer is over its area, it turns almost transparent, so the pixels under it stay visible.
+- Combining marks are shown on a dotted circle (`◌́`); space shows `␣` and other whitespace `·`, as in the glyph grid.
+
 **Zoom and pan:**
 
 - Mouse wheel zooms around the cursor, one zoom level per notch (levels 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64).
@@ -313,7 +320,7 @@ A large modal dialog for browsing all of Unicode 17.0 block by block and adding 
 
 **Overlay:** the bottom-left corner shows the glyph character and codepoint, its size, the hovered pixel coordinates and the selection size.
 
-**Editor state** (current glyph, tool, view toggles, zoom and pan) is kept in `localStorage` and restored on reload. Selection and clipboard are not.
+**Editor state** (current glyph, tool, view toggles and the preview font, zoom and pan) is kept in `localStorage` and restored on reload. Selection and clipboard are not.
 
 ### 5.3 Tools (Aseprite-style shortcuts)
 

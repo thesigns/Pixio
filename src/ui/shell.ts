@@ -3,6 +3,7 @@ import { createGlyphCanvas } from '../editor/canvas';
 import type { Editor } from '../editor/editor';
 import { t } from '../i18n';
 import { APP_MENUS } from './appMenus';
+import { createCharPreview } from './charPreview';
 import { getCommand, runCommand } from './commands';
 import { h } from './dom';
 import { createFontPanel } from './fontPanel';
@@ -83,6 +84,8 @@ function toolbar(editor: Editor, disposers: (() => void)[]): HTMLElement {
  */
 export function renderShell(root: HTMLElement, app: App, editor: Editor): () => void {
   const disposers: (() => void)[] = [];
+  const canvasArea = createGlyphCanvas(editor, disposers);
+  canvasArea.append(createCharPreview(editor, canvasArea, disposers));
   root.replaceChildren(
     h(
       'div',
@@ -90,7 +93,7 @@ export function renderShell(root: HTMLElement, app: App, editor: Editor): () => 
       topbar(app, disposers),
       createGlyphGrid(editor, disposers),
       toolbar(editor, disposers),
-      createGlyphCanvas(editor, disposers),
+      canvasArea,
       h(
         'div',
         { class: 'sidebar' },

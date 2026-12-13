@@ -11,7 +11,7 @@ import { setGlyph } from '../core/font';
 import { maxGlyphWidth, resizeGlyphColumns, setGlyphBitmap, trimGlyph } from '../core/glyphOps';
 import type { MessageKey } from '../i18n';
 import type { Command } from '../ui/commands';
-import type { Editor, ToolId, ViewOptions } from './editor';
+import { type Editor, PREVIEW_FONTS, type ToolId, type ViewOptions } from './editor';
 import {
   copy,
   cut,
@@ -67,7 +67,7 @@ export function createEditorCommands(editor: Editor): Command[] {
 
   const toggle = (
     id: string,
-    key: 'grid' | 'guides' | 'neighbors' | 'reference',
+    key: 'grid' | 'guides' | 'neighbors' | 'reference' | 'charPreview',
     shortcut?: string,
   ): Command => ({
     id,
@@ -240,5 +240,12 @@ export function createEditorCommands(editor: Editor): Command[] {
       run: () => editor.setView({ referenceGlyph: editor.glyph, reference: true }),
       isEnabled: hasGlyph,
     },
+    toggle('view.charPreview', 'charPreview'),
+    ...PREVIEW_FONTS.map((font): Command => ({
+      id: `view.previewFont.${font}`,
+      label: `cmd.view.previewFont.${font}` as MessageKey,
+      run: () => editor.setView({ previewFont: font }),
+      isChecked: () => editor.view.previewFont === font,
+    })),
   ];
 }

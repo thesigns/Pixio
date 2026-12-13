@@ -5,6 +5,7 @@ import { suggestMetrics } from '../src/core/metrics';
 import { heightChangeCrops } from '../src/ui/dialogs';
 import { matchesGlyphQuery, parseGlyphQuery } from '../src/ui/glyphGrid';
 import { pickTypedChar } from '../src/ui/glyphPanel';
+import { previewLabel } from '../src/ui/charPreview';
 
 describe('suggestMetrics', () => {
   it('matches the defaults at 12 px and stays valid at any height', () => {
@@ -60,6 +61,15 @@ describe('pickTypedChar', () => {
   it('treats empty input and whitespace as clearing', () => {
     expect(pickTypedChar('', 0)).toBeNull();
     expect(pickTypedChar('a ', 2)).toBeNull();
+  });
+});
+
+describe('previewLabel', () => {
+  it('shows characters, combining marks on a dotted circle and placeholders', () => {
+    expect(previewLabel(0x142)).toBe('ł');
+    expect(previewLabel(0x301)).toBe('\u25cc\u0301');
+    expect(previewLabel(0x20)).toBe('\u2423');
+    expect(previewLabel(0xa0)).toBe('\u00b7');
   });
 });
 

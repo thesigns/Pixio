@@ -17,6 +17,10 @@ export const TOOL_IDS: readonly ToolId[] = [
   'selection',
 ];
 
+export type PreviewFont = 'sans' | 'serif' | 'mono';
+
+export const PREVIEW_FONTS: readonly PreviewFont[] = ['sans', 'serif', 'mono'];
+
 export interface ViewOptions {
   grid: boolean;
   guides: boolean;
@@ -26,6 +30,9 @@ export interface ViewOptions {
   referenceGlyph: number | null;
   /** 0..1 */
   referenceOpacity: number;
+  /** The large character preview in the corner of the canvas. */
+  charPreview: boolean;
+  previewFont: PreviewFont;
 }
 
 /**
@@ -54,6 +61,8 @@ export const DEFAULT_VIEW: ViewOptions = {
   reference: false,
   referenceGlyph: null,
   referenceOpacity: 0.35,
+  charPreview: true,
+  previewFont: 'sans',
 };
 
 const STORAGE_KEY = 'pixio.editor';
@@ -248,6 +257,7 @@ export class Editor {
       const view = { ...DEFAULT_VIEW };
       for (const key of Object.keys(DEFAULT_VIEW) as (keyof ViewOptions)[]) {
         const value = state.view[key];
+        if (key === 'previewFont' && !PREVIEW_FONTS.includes(value as PreviewFont)) continue;
         if (
           typeof value === typeof DEFAULT_VIEW[key] ||
           (key === 'referenceGlyph' && typeof value === 'number')
