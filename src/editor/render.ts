@@ -1,6 +1,7 @@
 import type { Bitmap } from '../core/bitmap';
 import type { FontMetrics, Glyph } from '../core/font';
 import { advanceWidth } from '../core/metrics';
+import type { ContextItem } from './context';
 import type { Selection, ViewOptions } from './editor';
 import { type DeviceView, GRID_MIN_ZOOM, type Viewport, toDevice } from './viewport';
 
@@ -27,8 +28,8 @@ export const COLORS = {
 export interface RenderInput {
   metrics: FontMetrics;
   glyph: Glyph;
-  prev: Glyph | undefined;
-  next: Glyph | undefined;
+  /** Context glyphs beside the edited one (drawn when `view.neighbors` is on). */
+  context: readonly ContextItem[];
   reference: Glyph | undefined;
   view: ViewOptions;
   viewport: Viewport;
@@ -122,12 +123,8 @@ export function renderEditor(ctx: CanvasRenderingContext2D, input: RenderInput):
   ctx.fillRect(col(0), top, advance * d.cell, cellH * d.cell);
 
   if (view.neighbors) {
-    if (input.prev) {
-      const origin = -advanceWidth(metrics, input.prev);
-      drawBitmap(ctx, d, input.prev.bitmap, origin + input.prev.leftBearing, COLORS.neighborPixel);
-    }
-    if (input.next) {
-      drawBitmap(ctx, d, input.next.bitmap, advance + input.next.leftBearing, COLORS.neighborPixel);
+    for (const item of input.context) {
+      drawBitmap(ctx, d, item.bitmap, item.x + item.leftBearing, COLORS.neighborPixel);
     }
   }
 

@@ -1,6 +1,12 @@
 import type { Bitmap } from '../core/bitmap';
 import { type Glyph, getGlyph, sortedCodepoints } from '../core/font';
 import { advanceWidth } from '../core/metrics';
+import {
+  CONTEXT_COUNTS,
+  type ContextCount,
+  type ContextSource,
+  normalizeContextText,
+} from './context';
 import type { DocumentStore } from '../core/store';
 import { type Viewport, fitViewport, nextZoom, zoomAt } from './viewport';
 
@@ -33,6 +39,11 @@ export interface ViewOptions {
   /** The large character preview in the corner of the canvas. */
   charPreview: boolean;
   previewFont: PreviewFont;
+  /** Where the context glyphs drawn beside the edited one come from (`neighbors` toggles them). */
+  contextSource: ContextSource;
+  contextCount: ContextCount;
+  /** `?` stands for the edited glyph. */
+  contextText: string;
 }
 
 /**
@@ -63,6 +74,9 @@ export const DEFAULT_VIEW: ViewOptions = {
   referenceOpacity: 0.35,
   charPreview: true,
   previewFont: 'sans',
+  contextSource: 'codepoints',
+  contextCount: 1,
+  contextText: 'HH?HH',
 };
 
 const STORAGE_KEY = 'pixio.editor';
@@ -158,20 +172,6 @@ export class Editor {
     if (next !== undefined) this.selectGlyph(next);
   }
 
-  /** Neighbor glyphs in codepoint order (no wrap). */
-  neighbors(): { prev: Glyph | undefined; next: Glyph | undefined } {
-    const codepoints = sortedCodepoints(this.store.font);
-    const index = codepoints.indexOf(this.glyph);
-    const font = this.store.font;
-    return {
-      prev: index > 0 ? getGlyph(font, codepoints[index - 1]!) : undefined,
-      next:
-        index >= 0 && index < codepoints.length - 1
-          ? getGlyph(font, codepoints[index + 1]!)
-          : undefined,
-    };
-  }
-
   setTool(tool: ToolId): void {
     if (tool === this.tool) return;
     if (tool !== 'selection') this.selection = null;
@@ -258,6 +258,16 @@ export class Editor {
       for (const key of Object.keys(DEFAULT_VIEW) as (keyof ViewOptions)[]) {
         const value = state.view[key];
         if (key === 'previewFont' && !PREVIEW_FONTS.includes(value as PreviewFont)) continue;
+        if (key === 'contextSource' && value !== 'codepoints' && value !== 'text') continue;
+        if (key === 'contextCount') {
+          if (CONTEXT_COUNTS.includes(value as ContextCount))
+            view.contextCount = value as ContextCount;
+          continue;
+        }
+        if (key === 'contextText') {
+          if (typeof value === 'string') view.contextText = normalizeContextText(value);
+          continue;
+        }
         if (
           typeof value === typeof DEFAULT_VIEW[key] ||
           (key === 'referenceGlyph' && typeof value === 'number')

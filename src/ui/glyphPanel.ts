@@ -2,10 +2,17 @@ import { type Font, type Glyph, LIMITS, formatCodepoint, setGlyph } from '../cor
 import { maxGlyphWidth, resizeGlyphColumns } from '../core/glyphOps';
 import { advanceWidth, overflowsMonoCell } from '../core/metrics';
 import { glyphLabel } from '../editor/canvas';
-import type { Editor } from '../editor/editor';
+import {
+  CONTEXT_COUNTS,
+  CONTEXT_TEXT_MAX,
+  type ContextCount,
+  type ContextSource,
+  normalizeContextText,
+} from '../editor/context';
+import { DEFAULT_VIEW, type Editor } from '../editor/editor';
 import { t } from '../i18n';
 import { h } from './dom';
-import { checkboxField, numberField, syncInput } from './form';
+import { checkboxField, numberField, selectField, syncInput } from './form';
 import { showToast } from './toast';
 
 const clamp = (value: number, min: number, max: number): number =>
@@ -134,6 +141,53 @@ export function createGlyphPanel(editor: Editor, disposers: (() => void)[]): HTM
     editor.setView({ referenceOpacity: Number(refOpacity.value) / 100 }),
   );
 
+  // Context glyphs beside the edited one (SPEC §5.2)
+  const ctxShow = checkboxField(t('glyph.contextShow'), editor.view.neighbors);
+  const ctxSource = selectField<ContextSource>({
+    label: t('glyph.contextSource'),
+    value: editor.view.contextSource,
+    options: [
+      { value: 'codepoints', label: t('glyph.contextSource.codepoints') },
+      { value: 'text', label: t('glyph.contextSource.text') },
+    ],
+    onChange: (value) => editor.setView({ contextSource: value }),
+  });
+  const ctxCount = selectField<string>({
+    label: t('glyph.contextCount'),
+    value: String(editor.view.contextCount),
+    options: CONTEXT_COUNTS.map((count) => ({
+      value: String(count),
+      label: count === 'edge' ? t('glyph.contextCount.edge') : String(count),
+    })),
+    onChange: (value) =>
+      editor.setView({ contextCount: value === 'edge' ? 'edge' : (Number(value) as ContextCount) }),
+  });
+  const ctxText = h('input', {
+    class: 'input',
+    type: 'text',
+    maxlength: CONTEXT_TEXT_MAX,
+    placeholder: DEFAULT_VIEW.contextText,
+    spellcheck: false,
+    autocomplete: 'off',
+    'aria-label': t('glyph.contextSource.text'),
+  });
+  const ctxTextRow = h(
+    'div',
+    { class: 'field' },
+    h('span', { class: 'field-label' }, t('glyph.contextText')),
+    ctxText,
+  );
+  const ctxHint = h('p', { class: 'field-hint context-hint' }, t('glyph.contextHint'));
+  ctxShow.input.addEventListener('change', () =>
+    editor.setView({ neighbors: ctxShow.input.checked }),
+  );
+  ctxText.addEventListener('input', () =>
+    editor.setView({ contextText: normalizeContextText(ctxText.value) }),
+  );
+  ctxText.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === 'Escape') ctxText.blur();
+  });
+
   const body = h(
     'div',
     { class: 'panel-body form' },
@@ -158,6 +212,12 @@ export function createGlyphPanel(editor: Editor, disposers: (() => void)[]): HTM
       h('span', { class: 'field-label' }, t('glyph.referenceOpacity')),
       refOpacity,
     ),
+    h('h3', { class: 'form-section' }, t('glyph.context')),
+    ctxShow.row,
+    ctxSource.row,
+    ctxCount.row,
+    ctxTextRow,
+    ctxHint,
   );
 
   function sync(): void {
@@ -187,6 +247,14 @@ export function createGlyphPanel(editor: Editor, disposers: (() => void)[]): HTM
     refShow.input.checked = editor.view.reference;
     refShow.input.disabled = ref === null;
     syncInput(refOpacity, String(Math.round(editor.view.referenceOpacity * 100)));
+
+    const { neighbors, contextSource, contextCount, contextText } = editor.view;
+    ctxShow.input.checked = neighbors;
+    syncInput(ctxSource.input, contextSource);
+    syncInput(ctxCount.input, String(contextCount));
+    syncInput(ctxText, contextText);
+    ctxCount.row.hidden = contextSource !== 'codepoints';
+    ctxTextRow.hidden = ctxHint.hidden = contextSource !== 'text';
   }
 
   disposers.push(editor.subscribe(sync));

@@ -5,6 +5,7 @@ import { isWhitespace } from '../core/validate';
 import { t } from '../i18n';
 import { h, withNodes } from '../ui/dom';
 import type { Editor } from './editor';
+import { layoutContext } from './context';
 import { renderEditor } from './render';
 import { type Tool, type ToolPointer, createTools } from './tools';
 import { screenToCell } from './viewport';
@@ -119,7 +120,20 @@ export function createGlyphCanvas(editor: Editor, disposers: (() => void)[]): HT
       return;
     }
     const font = editor.store.font;
-    const { prev, next } = editor.neighbors();
+    const { view, viewport } = editor;
+    // Visible pen range, for context glyphs drawn "to the edge".
+    const visible = {
+      minX: screenToCell(viewport, dpr, 0, 0).gx,
+      maxX: screenToCell(viewport, dpr, canvas.width / dpr, 0).gx + 1,
+    };
+    const context = view.neighbors
+      ? layoutContext(
+          font,
+          glyph,
+          { source: view.contextSource, count: view.contextCount, text: view.contextText },
+          visible,
+        )
+      : [];
     const hoverPoint =
       cursorCss && !spaceDown && !overHandle(cursorCss)
         ? bitmapPoint(cursorCss.x, cursorCss.y)
@@ -135,8 +149,7 @@ export function createGlyphCanvas(editor: Editor, disposers: (() => void)[]): HT
     renderEditor(ctx, {
       metrics: font.metrics,
       glyph,
-      prev,
-      next,
+      context,
       reference:
         editor.view.referenceGlyph === null
           ? undefined

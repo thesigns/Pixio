@@ -261,7 +261,7 @@ A large modal dialog for browsing all of Unicode 17.0 block by block and adding 
 | Glyph | Previous / next glyph (`,` / `.`), Flip horizontal (`Shift+H`), Flip vertical (`Shift+V`), Invert (`Ctrl+I`), Clear, Trim width to content, Add / remove column on the left / right, Add glyphs…, Unicode character map… (`Ctrl+U`), Remove glyph |
 | Font  | Font settings…, Validate                                                                                                                                                                                                                          |
 | Tools | Pencil, Eraser, Line, Rectangle, Filled rectangle, Fill, Selection (shortcuts as in §5.3)                                                                                                                                                         |
-| View  | Zoom in / out / fit, toggles for pixel grid, guides, neighbor glyphs and reference glyph, Use current glyph as reference, Character preview, Preview font (sans-serif / serif / monospace), UI language                                           |
+| View  | Zoom in / out / fit, toggles for pixel grid, guides, glyph context and reference glyph, Use current glyph as reference, Character preview, Preview font (sans-serif / serif / monospace), UI language                                             |
 | Help  | Keyboard shortcuts, Automation API, About Pixio                                                                                                                                                                                                   |
 
 **Behavior:**
@@ -294,9 +294,13 @@ A large modal dialog for browsing all of Unicode 17.0 block by block and adding 
 - Ascent (cell top) and descent (cell bottom).
 - Glyph origin (x = 0), bitmap right edge, advance width.
 
-**Neighbor context:**
+**Glyph context:**
 
-- The previous and next glyphs (in codepoint order) are drawn dimmed, to judge spacing.
+- Context glyphs are drawn to the left and right of the edited glyph, all equally dimmed, each at the pen position the advances before it give, to judge spacing. _View → Glyph context_ toggles them (on by default).
+- The glyph panel's _Context_ section chooses where they come from:
+  - _Codepoint order_ (default): the font's previous and next glyphs, 1, 2 or 3 on each side (default 1), or _To the edge_: as many as fit in the visible part of the canvas. The order does not wrap around.
+  - _Custom text_: one line of up to 100 characters (default `HH?HH`) in which `?` stands for the edited glyph. The text before the first `?` is drawn to the left and the rest to the right; any further `?` show the edited glyph again. Text without `?` is used on both sides (`nn` gives `nn?nn`). Characters the font lacks are drawn as the `.notdef` box, as in the preview; tabs and line breaks become spaces.
+- The context settings are kept in the editor state.
 
 **Reference glyph (onion skin):**
 
@@ -320,7 +324,7 @@ A large modal dialog for browsing all of Unicode 17.0 block by block and adding 
 
 **Overlay:** the bottom-left corner shows the glyph character and codepoint, its size, the hovered pixel coordinates and the selection size.
 
-**Editor state** (current glyph, tool, view toggles and the preview font, zoom and pan) is kept in `localStorage` and restored on reload. Selection and clipboard are not.
+**Editor state** (current glyph, tool, view toggles, the preview font and the context settings, zoom and pan) is kept in `localStorage` and restored on reload. Selection and clipboard are not.
 
 ### 5.3 Tools (Aseprite-style shortcuts)
 
@@ -360,7 +364,7 @@ A large modal dialog for browsing all of Unicode 17.0 block by block and adding 
 
 ### 5.4a Side panels
 
-**Glyph panel** (right, top): the character and codepoint; _Width_, _Left bearing_, _Advance adjust_ (disabled in monospace) as number inputs, each change one undo step and clamped to the limits; the resulting _Advance_; the monospace overflow warning. Below, the _Reference glyph_: a one-character field to type or paste it into (emptying the field clears it; a character missing from the font is flagged and sets no reference), its codepoint, a _Show_ toggle and an opacity slider.
+**Glyph panel** (right, top): the character and codepoint; _Width_, _Left bearing_, _Advance adjust_ (disabled in monospace) as number inputs, each change one undo step and clamped to the limits; the resulting _Advance_; the monospace overflow warning. Below, the _Reference glyph_: a one-character field to type or paste it into (emptying the field clears it; a character missing from the font is flagged and sets no reference), its codepoint, a _Show_ toggle and an opacity slider. Then the _Context_ (§5.2): the source (_Codepoint order_ / _Custom text_), and the number of glyphs per side (1, 2, 3, _To the edge_) or the text field.
 
 **Font panel** (right, bottom): family name, mode, letter spacing (proportional) or cell width (monospace), cell height with a _Change…_ button, baseline (rows below), x-height and cap height (clamped to the ascent; lowering the ascent clamps them too), and a _Font settings…_ button.
 

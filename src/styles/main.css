@@ -641,6 +641,11 @@ canvas {
   min-height: 26px;
 }
 
+.context-hint {
+  margin: 0 0 4px;
+}
+
+.context-hint[hidden],
 .field[hidden] {
   display: none;
 }

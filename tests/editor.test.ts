@@ -93,12 +93,10 @@ describe('viewport', () => {
 });
 
 describe('Editor state', () => {
-  it('steps between glyphs and lists neighbors', () => {
+  it('steps between glyphs', () => {
     const { editor } = setup();
     editor.stepGlyph(1);
     expect(editor.glyph).toBe(B);
-    expect(editor.neighbors().prev?.codepoint).toBe(A);
-    expect(editor.neighbors().next).toBeUndefined();
     editor.stepGlyph(1); // wraps to space
     expect(editor.glyph).toBe(0x20);
   });
@@ -282,5 +280,22 @@ describe('character preview state', () => {
     const editor = new Editor(store(), storageWith({ previewFont: 'fantasy', charPreview: false }));
     expect(editor.view.previewFont).toBe('sans');
     expect(editor.view.charPreview).toBe(false);
+  });
+
+  it('restores valid context settings and ignores invalid ones', () => {
+    const valid = new Editor(
+      store(),
+      storageWith({ contextSource: 'text', contextCount: 'edge', contextText: 'nn\n?oo' }),
+    );
+    expect(valid.view.contextSource).toBe('text');
+    expect(valid.view.contextCount).toBe('edge');
+    expect(valid.view.contextText).toBe('nn ?oo');
+    const invalid = new Editor(
+      store(),
+      storageWith({ contextSource: 'words', contextCount: 7, contextText: 42 }),
+    );
+    expect(invalid.view.contextSource).toBe('codepoints');
+    expect(invalid.view.contextCount).toBe(1);
+    expect(invalid.view.contextText).toBe('HH?HH');
   });
 });
