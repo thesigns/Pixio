@@ -170,7 +170,7 @@ export const pl: Messages = {
   'glyph.contextCount': 'Na stronę',
   'glyph.contextCount.edge': 'Do krawędzi',
   'glyph.contextText': 'Tekst',
-  'glyph.contextHint': '? oznacza edytowany glif; tekst bez ? trafia na obie strony.',
+  'glyph.contextHint': 'Spacja oznacza edytowany glif; tekst bez spacji trafia na obie strony.',
 
   'font.family': 'Nazwa rodziny',
   'font.style': 'Styl',

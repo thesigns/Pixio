@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bitmapFromRows } from '../src/core/bitmap';
 import { type Font, createFont, getGlyph, setGlyph } from '../src/core/font';
 import { notdefAdvance } from '../src/core/notdef';
-import { layoutContext, normalizeContextText } from '../src/editor/context';
+import { layoutContext, migrateContextText, normalizeContextText } from '../src/editor/context';
 
 const A = 0x41;
 const B = 0x42;
@@ -74,27 +74,42 @@ describe('layoutContext in codepoint order', () => {
 });
 
 describe('layoutContext with custom text', () => {
-  it('splits the text at ? and repeats text without ? on both sides', () => {
+  it('splits the text at a space and repeats text without a space on both sides', () => {
     const f = font();
     const glyph = getGlyph(f, B)!; // advance 3
-    const marked = layoutContext(f, glyph, { source: 'text', count: 1, text: 'AA?D' }, wide);
+    const marked = layoutContext(f, glyph, { source: 'text', count: 1, text: 'AA D' }, wide);
     expect(xs(marked)).toEqual([-2, -4, 3]);
     const plain = layoutContext(f, glyph, { source: 'text', count: 1, text: 'A' }, wide);
     expect(xs(plain)).toEqual([-2, 3]);
   });
 
-  it('draws further ? as the edited glyph and missing characters as .notdef', () => {
+  it('draws further spaces as the edited glyph and missing characters as .notdef', () => {
     const f = font();
     const glyph = getGlyph(f, B)!;
-    const items = layoutContext(f, glyph, { source: 'text', count: 1, text: '?ł?' }, wide);
+    const items = layoutContext(f, glyph, { source: 'text', count: 1, text: ' ł ' }, wide);
     expect(items[1]!.bitmap).toBe(glyph.bitmap);
     expect(items[1]!.x).toBe(3 + notdefAdvance(f.metrics));
+  });
+
+  it('draws ? like any other character', () => {
+    const f = font();
+    const items = layoutContext(f, getGlyph(f, B)!, { source: 'text', count: 1, text: 'A?' }, wide);
+    expect(items).toHaveLength(4); // A ? on both sides; ? is not in this font (.notdef)
+  });
+});
+
+describe('migrateContextText', () => {
+  it('turns the old ? mark into a space only in text without spaces', () => {
+    expect(migrateContextText('HH?HH')).toBe('HH HH');
+    expect(migrateContextText('n?n?n')).toBe('n n n');
+    expect(migrateContextText('a? b')).toBe('a? b');
+    expect(migrateContextText('nn oo')).toBe('nn oo');
   });
 });
 
 describe('normalizeContextText', () => {
   it('keeps one line of at most 100 characters', () => {
-    expect(normalizeContextText('a\tb\r\nc')).toBe('a b  c');
+    expect(normalizeContextText('a\tb\r\nc d')).toBe('abc d');
     expect([...normalizeContextText('ł'.repeat(150))]).toHaveLength(100);
   });
 });

@@ -168,7 +168,8 @@ export const en = {
   'glyph.contextCount': 'Per side',
   'glyph.contextCount.edge': 'To the edge',
   'glyph.contextText': 'Text',
-  'glyph.contextHint': '? stands for the edited glyph; text without ? goes on both sides.',
+  'glyph.contextHint':
+    'A space stands for the edited glyph; text without a space goes on both sides.',
 
   'font.family': 'Family name',
   'font.style': 'Style',

@@ -299,7 +299,7 @@ A large modal dialog for browsing all of Unicode 17.0 block by block and adding 
 - Context glyphs are drawn to the left and right of the edited glyph, all equally dimmed, each at the pen position the advances before it give, to judge spacing. _View → Glyph context_ toggles them (on by default).
 - The glyph panel's _Context_ section chooses where they come from:
   - _Codepoint order_ (default): the font's previous and next glyphs, 1, 2 or 3 on each side (default 1), or _To the edge_: as many as fit in the visible part of the canvas. The order does not wrap around.
-  - _Custom text_: one line of up to 100 characters (default `HH?HH`) in which `?` stands for the edited glyph. The text before the first `?` is drawn to the left and the rest to the right; any further `?` show the edited glyph again. Text without `?` is used on both sides (`nn` gives `nn?nn`). Characters the font lacks are drawn as the `.notdef` box, as in the preview; tabs and line breaks become spaces.
+  - _Custom text_: one line of up to 100 characters (default `HH HH`) in which a space stands for the edited glyph: a space glyph has nothing to look at, so every visible character, `?` included, stays free for the context. The text before the first space is drawn to the left and the rest to the right; any further spaces show the edited glyph again. Text without a space is used on both sides (`nn` gives `nn▢nn`, ▢ being the edited glyph). Characters the font lacks are drawn as the `.notdef` box, as in the preview; tabs and line breaks are dropped. Text saved by earlier versions, which marked the edited glyph with `?`, is converted when it has `?` and no space.
 - The context settings are kept in the editor state.
 
 **Reference glyph (onion skin):**

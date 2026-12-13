@@ -285,17 +285,20 @@ describe('character preview state', () => {
   it('restores valid context settings and ignores invalid ones', () => {
     const valid = new Editor(
       store(),
-      storageWith({ contextSource: 'text', contextCount: 'edge', contextText: 'nn\n?oo' }),
+      storageWith({ contextSource: 'text', contextCount: 'edge', contextText: 'nn\n oo?' }),
     );
     expect(valid.view.contextSource).toBe('text');
     expect(valid.view.contextCount).toBe('edge');
-    expect(valid.view.contextText).toBe('nn ?oo');
+    expect(valid.view.contextText).toBe('nn oo?');
+    expect(new Editor(store(), storageWith({ contextText: 'HH?HH' })).view.contextText).toBe(
+      'HH HH',
+    );
     const invalid = new Editor(
       store(),
       storageWith({ contextSource: 'words', contextCount: 7, contextText: 42 }),
     );
     expect(invalid.view.contextSource).toBe('codepoints');
     expect(invalid.view.contextCount).toBe(1);
-    expect(invalid.view.contextText).toBe('HH?HH');
+    expect(invalid.view.contextText).toBe('HH HH');
   });
 });

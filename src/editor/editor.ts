@@ -5,6 +5,7 @@ import {
   CONTEXT_COUNTS,
   type ContextCount,
   type ContextSource,
+  migrateContextText,
   normalizeContextText,
 } from './context';
 import type { DocumentStore } from '../core/store';
@@ -42,7 +43,7 @@ export interface ViewOptions {
   /** Where the context glyphs drawn beside the edited one come from (`neighbors` toggles them). */
   contextSource: ContextSource;
   contextCount: ContextCount;
-  /** `?` stands for the edited glyph. */
+  /** A space stands for the edited glyph. */
   contextText: string;
 }
 
@@ -76,7 +77,7 @@ export const DEFAULT_VIEW: ViewOptions = {
   previewFont: 'sans',
   contextSource: 'codepoints',
   contextCount: 1,
-  contextText: 'HH?HH',
+  contextText: 'HH HH',
 };
 
 const STORAGE_KEY = 'pixio.editor';
@@ -265,7 +266,8 @@ export class Editor {
           continue;
         }
         if (key === 'contextText') {
-          if (typeof value === 'string') view.contextText = normalizeContextText(value);
+          if (typeof value === 'string')
+            view.contextText = normalizeContextText(migrateContextText(value));
           continue;
         }
         if (

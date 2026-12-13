@@ -9,8 +9,11 @@ export type ContextCount = 1 | 2 | 3 | 'edge';
 
 export const CONTEXT_COUNTS: readonly ContextCount[] = [1, 2, 3, 'edge'];
 export const CONTEXT_TEXT_MAX = 100;
-/** Stands for the edited glyph in the context text. */
-export const CONTEXT_MARK = '?';
+/**
+ * Stands for the edited glyph in the context text. A space, since a space glyph has nothing to
+ * look at, and this leaves every visible character (including `?`) free for the context.
+ */
+export const CONTEXT_MARK = ' ';
 /** A safety cap for 'edge' at tiny zoom levels. */
 const MAX_PER_SIDE = 256;
 
@@ -27,9 +30,20 @@ export interface ContextItem {
   x: number;
 }
 
-/** Context text as used: one line of at most CONTEXT_TEXT_MAX characters. */
+/**
+ * Context text as used: one line of at most CONTEXT_TEXT_MAX characters. Tabs and line breaks
+ * are dropped rather than turned into spaces, which would mark the edited glyph.
+ */
 export function normalizeContextText(text: string): string {
-  return [...text.replace(/[\t\r\n]/g, ' ')].slice(0, CONTEXT_TEXT_MAX).join('');
+  return [...text.replace(/[\t\r\n]/g, '')].slice(0, CONTEXT_TEXT_MAX).join('');
+}
+
+/**
+ * Context text saved before the space became the mark used `?`. Text with `?` and no space
+ * is converted, so it keeps its meaning.
+ */
+export function migrateContextText(text: string): string {
+  return text.includes('?') && !text.includes(' ') ? text.replaceAll('?', ' ') : text;
 }
 
 /**
