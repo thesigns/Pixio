@@ -281,7 +281,7 @@ All values are editable in the _New project_ dialog (changing the cell height th
 
 **Reference glyph (onion skin):**
 
-- _View → Use current glyph as reference_ picks the glyph; it is then drawn semi-transparent (accent color) under every other glyph being edited, at its own bearing relative to the origin.
+- _View → Use current glyph as reference_, or typing a character into the glyph panel's reference field, picks the glyph; it is then drawn semi-transparent (accent color) over every other glyph being edited, at its own bearing relative to the origin, so the glyph's pixels never hide it.
 - The _Reference glyph_ toggle shows or hides it. Opacity is stored in the editor state (default 35%); a slider comes with the properties panel.
 
 **Zoom and pan:**
@@ -334,7 +334,7 @@ All values are editable in the _New project_ dialog (changing the cell height th
 
 ### 5.4a Side panels
 
-**Glyph panel** (right, top): the character and codepoint; _Width_, _Left bearing_, _Advance adjust_ (disabled in monospace) as number inputs, each change one undo step and clamped to the limits; the resulting _Advance_; the monospace overflow warning. Below, the _Reference glyph_: its name, _Use current_ / _Clear_, a _Show_ toggle and an opacity slider.
+**Glyph panel** (right, top): the character and codepoint; _Width_, _Left bearing_, _Advance adjust_ (disabled in monospace) as number inputs, each change one undo step and clamped to the limits; the resulting _Advance_; the monospace overflow warning. Below, the _Reference glyph_: a one-character field to type or paste it into (emptying the field clears it; a character missing from the font is flagged and sets no reference), its codepoint, a _Show_ toggle and an opacity slider.
 
 **Font panel** (right, bottom): family name, mode, letter spacing (proportional) or cell width (monospace), cell height with a _Change…_ button, baseline (rows below), x-height and cap height (clamped to the ascent; lowering the ascent clamps them too), and a _Font settings…_ button.
 

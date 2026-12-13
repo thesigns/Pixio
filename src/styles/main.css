@@ -14,7 +14,8 @@
   --gap: 1px;
   --topbar-h: 40px;
   --toolbar-w: 44px;
-  --left-w: 240px;
+  /* Fits eight 48px glyph cells per row, plus gaps, padding and a thin scrollbar. */
+  --left-w: 440px;
   --right-w: 280px;
   --preview-h: 160px;
 
@@ -516,6 +517,16 @@ canvas {
   color: var(--text-dim);
 }
 
+.input.is-invalid {
+  border-color: #d0605b;
+}
+
+.input-char {
+  width: 44px;
+  font-size: 18px;
+  text-align: center;
+}
+
 .input-number {
   width: 64px;
   font-variant-numeric: tabular-nums;
@@ -571,7 +582,7 @@ canvas {
   flex: 1;
 }
 
-.field .input:not(.input-number) {
+.field .input:not(.input-number, .input-char) {
   flex: 1;
 }
 
@@ -634,19 +645,20 @@ canvas {
 .glyph-heading {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  margin-bottom: 4px;
+  gap: 14px;
+  margin-bottom: 6px;
 }
 
 .glyph-char {
-  min-width: 28px;
-  font-size: 26px;
+  min-width: 44px;
+  font-size: 40px;
   line-height: 1.1;
 }
 
 .glyph-code {
+  font-size: 18px;
   font-variant-numeric: tabular-nums;
-  color: var(--text-dim);
+  color: var(--text);
 }
 
 .dialog-form {
@@ -677,7 +689,7 @@ canvas {
 
 .glyph-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -727,11 +739,11 @@ canvas {
 .glyph-cell-label {
   max-width: 100%;
   overflow: hidden;
-  font-size: 11px;
+  font-size: 16px;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-dim);
+  color: var(--text);
 }
 
 .glyph-cell.is-empty .glyph-cell-label {

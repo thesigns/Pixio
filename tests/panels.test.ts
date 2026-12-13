@@ -4,6 +4,7 @@ import { createFont, getGlyph, setGlyph } from '../src/core/font';
 import { suggestMetrics } from '../src/core/metrics';
 import { heightChangeCrops } from '../src/ui/dialogs';
 import { matchesGlyphQuery, parseGlyphQuery } from '../src/ui/glyphGrid';
+import { pickTypedChar } from '../src/ui/glyphPanel';
 
 describe('suggestMetrics', () => {
   it('matches the defaults at 12 px and stays valid at any height', () => {
@@ -37,6 +38,28 @@ describe('glyph search', () => {
     expect(match('0142', 0x142)).toBe(true);
     expect(match('u+0041', 0x41)).toBe(true);
     expect(match('U+02', 0x142)).toBe(false);
+  });
+});
+
+describe('pickTypedChar', () => {
+  it('keeps the character before the caret', () => {
+    expect(pickTypedChar('a', 1)).toBe('a');
+    expect(pickTypedChar('ab', 2)).toBe('b');
+    expect(pickTypedChar('ba', 1)).toBe('b');
+    expect(pickTypedChar('xyz', 3)).toBe('z');
+  });
+
+  it('falls back to the first character with the caret at the start', () => {
+    expect(pickTypedChar('ab', 0)).toBe('a');
+  });
+
+  it('handles characters outside the BMP', () => {
+    expect(pickTypedChar('a😀', 3)).toBe('😀');
+  });
+
+  it('treats empty input and whitespace as clearing', () => {
+    expect(pickTypedChar('', 0)).toBeNull();
+    expect(pickTypedChar('a ', 2)).toBeNull();
   });
 });
 

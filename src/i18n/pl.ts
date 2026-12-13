@@ -116,9 +116,8 @@ export const pl: Messages = {
   'glyph.advance': 'Krok',
   'glyph.monoOverflow': 'Wystaje poza komórkę monospace.',
   'glyph.reference': 'Glif referencyjny',
-  'glyph.referenceNone': 'Brak',
-  'glyph.referenceSet': 'Użyj bieżącego',
-  'glyph.referenceClear': 'Wyczyść',
+  'glyph.referenceChar': 'Znak',
+  'glyph.referenceMissing': 'Brak w foncie',
   'glyph.referenceShow': 'Pokaż',
   'glyph.referenceOpacity': 'Krycie',
 

@@ -1,4 +1,4 @@
-import { type Font, type Glyph, LIMITS, formatCodepoint, getGlyph, setGlyph } from '../core/font';
+import { type Font, type Glyph, LIMITS, formatCodepoint, setGlyph } from '../core/font';
 import { maxGlyphWidth, resizeGlyphColumns } from '../core/glyphOps';
 import { advanceWidth, overflowsMonoCell } from '../core/metrics';
 import { glyphLabel } from '../editor/canvas';
@@ -26,6 +26,16 @@ export function applySafely(
       'error',
     );
   }
+}
+
+/**
+ * The character a one-character field should keep after an edit: the one just typed or pasted,
+ * i.e. the last code point before the caret, falling back to the first one. Whitespace counts
+ * as clearing the field.
+ */
+export function pickTypedChar(value: string, caret: number): string | null {
+  const ch = [...value.slice(0, caret)].at(-1) ?? [...value][0];
+  return ch === undefined || ch.trim() === '' ? null : ch;
 }
 
 /** Properties of the current glyph: size, spacing and the reference glyph. */
@@ -78,13 +88,16 @@ export function createGlyphPanel(editor: Editor, disposers: (() => void)[]): HTM
   const warning = h('p', { class: 'field-warning' }, t('glyph.monoOverflow'));
 
   // Reference glyph (onion skin)
-  const refName = h('span', { class: 'field-value' });
-  const refSet = h('button', { class: 'btn btn-small', type: 'button' }, t('glyph.referenceSet'));
-  const refClear = h(
-    'button',
-    { class: 'btn btn-small', type: 'button' },
-    t('glyph.referenceClear'),
-  );
+  const refInput = h('input', {
+    class: 'input input-char',
+    type: 'text',
+    spellcheck: false,
+    autocomplete: 'off',
+    'aria-label': t('glyph.referenceChar'),
+  });
+  const refHint = h('span', { class: 'field-hint' });
+  // A typed character missing from the font: shown as an error until the field loses focus.
+  let refMissing = false;
   const refShow = checkboxField(t('glyph.referenceShow'), false);
   const refOpacity = h('input', {
     class: 'range',
@@ -94,12 +107,26 @@ export function createGlyphPanel(editor: Editor, disposers: (() => void)[]): HTM
     step: 5,
     'aria-label': t('glyph.referenceOpacity'),
   });
-  refSet.addEventListener('click', () =>
-    editor.setView({ referenceGlyph: editor.glyph, reference: true }),
-  );
-  refClear.addEventListener('click', () =>
-    editor.setView({ referenceGlyph: null, reference: false }),
-  );
+  refInput.addEventListener('focus', () => refInput.select());
+  refInput.addEventListener('input', () => {
+    const ch = pickTypedChar(refInput.value, refInput.selectionStart ?? refInput.value.length);
+    refInput.value = ch ?? '';
+    const cp = ch === null ? null : ch.codePointAt(0)!;
+    refMissing = cp !== null && !editor.store.font.glyphs.has(cp);
+    editor.setView(
+      cp === null || refMissing
+        ? { referenceGlyph: null, reference: false }
+        : { referenceGlyph: cp, reference: true },
+    );
+    sync(); // the view may not change (e.g. a second missing character)
+  });
+  refInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === 'Escape') refInput.blur();
+  });
+  refInput.addEventListener('blur', () => {
+    refMissing = false;
+    sync();
+  });
   refShow.input.addEventListener('change', () =>
     editor.setView({ reference: refShow.input.checked }),
   );
@@ -117,8 +144,13 @@ export function createGlyphPanel(editor: Editor, disposers: (() => void)[]): HTM
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, t('glyph.advance')), advance),
     warning,
     h('h3', { class: 'form-section' }, t('glyph.reference')),
-    h('div', { class: 'field' }, refName),
-    h('div', { class: 'field field-buttons' }, refSet, refClear),
+    h(
+      'div',
+      { class: 'field' },
+      h('span', { class: 'field-label' }, t('glyph.referenceChar')),
+      refInput,
+      refHint,
+    ),
     refShow.row,
     h(
       'div',
@@ -144,11 +176,14 @@ export function createGlyphPanel(editor: Editor, disposers: (() => void)[]): HTM
     warning.hidden = !(mono && overflowsMonoCell(font.metrics, glyph));
 
     const ref = editor.view.referenceGlyph;
-    const refGlyph = ref === null ? undefined : getGlyph(font, ref);
-    refName.textContent = refGlyph
-      ? `${glyphLabel(ref!)}  ${formatCodepoint(ref!)}`
-      : t('glyph.referenceNone');
-    refClear.disabled = ref === null;
+    // Keep a missing character visible next to its error until the field is left.
+    if (!refMissing) syncInput(refInput, ref === null ? '' : String.fromCodePoint(ref));
+    refInput.classList.toggle('is-invalid', refMissing);
+    refHint.textContent = refMissing
+      ? t('glyph.referenceMissing')
+      : ref === null
+        ? ''
+        : formatCodepoint(ref);
     refShow.input.checked = editor.view.reference;
     refShow.input.disabled = ref === null;
     syncInput(refOpacity, String(Math.round(editor.view.referenceOpacity * 100)));

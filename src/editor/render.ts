@@ -135,13 +135,14 @@ export function renderEditor(ctx: CanvasRenderingContext2D, input: RenderInput):
   ctx.fillStyle = COLORS.paper;
   ctx.fillRect(col(lb), top, bw * d.cell, cellH * d.cell);
 
+  drawBitmap(ctx, d, glyph.bitmap, lb, COLORS.pixel);
+
+  // On top of the glyph, so its opaque pixels do not hide the reference.
   if (view.reference && input.reference && input.reference.codepoint !== glyph.codepoint) {
     ctx.globalAlpha = view.referenceOpacity;
     drawBitmap(ctx, d, input.reference.bitmap, input.reference.leftBearing, COLORS.reference);
     ctx.globalAlpha = 1;
   }
-
-  drawBitmap(ctx, d, glyph.bitmap, lb, COLORS.pixel);
 
   if (view.grid && input.viewport.zoom >= GRID_MIN_ZOOM && bw > 0) {
     ctx.fillStyle = COLORS.grid;

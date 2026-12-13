@@ -114,9 +114,8 @@ export const en = {
   'glyph.advance': 'Advance',
   'glyph.monoOverflow': 'Sticks out of the monospace cell.',
   'glyph.reference': 'Reference glyph',
-  'glyph.referenceNone': 'None',
-  'glyph.referenceSet': 'Use current',
-  'glyph.referenceClear': 'Clear',
+  'glyph.referenceChar': 'Character',
+  'glyph.referenceMissing': 'Not in the font',
   'glyph.referenceShow': 'Show',
   'glyph.referenceOpacity': 'Opacity',
 
